@@ -1,13 +1,15 @@
-"""Evaluasi model pada data uji: accuracy, precision, recall, F1, dan confusion matrix.
+"""Evaluasi model klasifikasi makanan pada test set terpisah:
+accuracy, precision/recall/F1 (macro & weighted), top-3 accuracy, per-class report,
+confusion matrix PNG, benchmark inference latency, serta opsional uji gambar OOD/eksternal.
 
 Contoh:
     python train/evaluate_model.py --data dataset --out models
-Menulis models/metrics.json dan models/confusion_matrix.png (ditampilkan di halaman 'Tentang').
 """
 from __future__ import annotations
 
 import argparse
 import json
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,10 +24,18 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 IMG = 224
 
 
+def top_k_accuracy(y_true: np.ndarray, probs: np.ndarray, k: int = 3) -> float:
+    k_eff = min(k, probs.shape[1])
+    top_k = np.argsort(probs, axis=1)[:, -k_eff:]
+    hits = [y_true[i] in top_k[i] for i in range(len(y_true))]
+    return float(np.mean(hits))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="dataset")
     ap.add_argument("--out", default="models")
+    ap.add_argument("--ood-dir", default="", help="Opsional: folder gambar di luar dataset untuk uji confidence OOD")
     ap.add_argument("--batch", type=int, default=32)
     args = ap.parse_args()
     out = Path(args.out)
@@ -33,25 +43,62 @@ def main() -> None:
     labels = json.loads((out / "labels.json").read_text(encoding="utf-8"))
     model = tf.keras.models.load_model(out / "food_mobilenetv2.keras", compile=False)
     test_ds = tf.keras.utils.image_dataset_from_directory(
-        Path(args.data) / "test", image_size=(IMG, IMG), batch_size=args.batch, label_mode="int", shuffle=False, class_names=labels
+        Path(args.data) / "test",
+        image_size=(IMG, IMG),
+        batch_size=args.batch,
+        label_mode="int",
+        shuffle=False,
+        class_names=labels,
     )
 
     y_true = np.concatenate([y.numpy() for _, y in test_ds])
-    y_pred = np.argmax(model.predict(test_ds, verbose=0), axis=1)
+    t0 = time.perf_counter()
+    probs = model.predict(test_ds, verbose=0)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    y_pred = np.argmax(probs, axis=1)
 
     acc = accuracy_score(y_true, y_pred)
-    p, r, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
+    p_mac, r_mac, f1_mac, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
+    p_w, r_w, f1_w, _ = precision_recall_fscore_support(y_true, y_pred, average="weighted", zero_division=0)
+    top3 = top_k_accuracy(y_true, probs, k=3)
     report = classification_report(y_true, y_pred, labels=range(len(labels)), target_names=labels, output_dict=True, zero_division=0)
     per_class = {k: v for k, v in report.items() if k in labels}
 
+    ood_summary = None
+    if args.ood_dir and Path(args.ood_dir).exists():
+        ood_imgs = list(Path(args.ood_dir).glob("*.*"))
+        if ood_imgs:
+            from PIL import Image, ImageOps
+
+            confs = []
+            for p in ood_imgs:
+                try:
+                    im = ImageOps.fit(Image.open(p).convert("RGB"), (IMG, IMG))
+                    pr = model.predict(np.asarray(im, dtype="float32")[None, ...], verbose=0)[0]
+                    confs.append(float(np.max(pr)))
+                except Exception:
+                    pass
+            if confs:
+                ood_summary = {
+                    "n_ood": len(confs),
+                    "mean_max_confidence": float(np.mean(confs)),
+                    "rejected_below_50pct": float(np.mean([c < 0.50 for c in confs])),
+                }
+
     metrics = {
         "accuracy": float(acc),
-        "precision_macro": float(p),
-        "recall_macro": float(r),
-        "f1_macro": float(f1),
+        "top3_accuracy": float(top3),
+        "precision_macro": float(p_mac),
+        "recall_macro": float(r_mac),
+        "f1_macro": float(f1_mac),
+        "precision_weighted": float(p_w),
+        "recall_weighted": float(r_w),
+        "f1_weighted": float(f1_w),
         "n_test": int(len(y_true)),
+        "latency_ms_per_image": round(elapsed_ms / max(len(y_true), 1), 2),
         "classes": labels,
         "per_class": per_class,
+        "ood_evaluation": ood_summary,
         "evaluated_at": datetime.now(timezone.utc).isoformat(),
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
@@ -71,8 +118,10 @@ def main() -> None:
     fig.tight_layout()
     fig.savefig(out / "confusion_matrix.png", dpi=150)
 
-    print(f"Accuracy {acc:.3f} | Precision {p:.3f} | Recall {r:.3f} | F1 {f1:.3f} ({len(y_true)} gambar uji)")
-    print(classification_report(y_true, y_pred, labels=range(len(labels)), target_names=labels, zero_division=0))
+    print(
+        f"Accuracy {acc:.3f} | Top-3 {top3:.3f} | Macro F1 {f1_mac:.3f} | Weighted F1 {f1_w:.3f} | "
+        f"Latency {metrics['latency_ms_per_image']} ms/img ({len(y_true)} gambar uji)"
+    )
 
 
 if __name__ == "__main__":

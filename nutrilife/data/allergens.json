@@ -1,8 +1,11 @@
 {
   "kacang": "Kacang tanah / kacang-kacangan",
+  "kacang_pohon": "Kacang pohon (almond, mede, kenari)",
   "susu": "Susu & produk olahan susu",
   "telur": "Telur",
   "seafood": "Ikan, udang, cumi & seafood",
   "kedelai": "Kedelai (tempe, tahu, kecap)",
-  "gandum": "Gandum / gluten (tepung terigu, mie)"
+  "gandum": "Gandum / gluten (tepung terigu, mie, roti)",
+  "wijen": "Wijen & minyak wijen",
+  "sulfit": "Sulfit / bahan pengawet tertentu"
 }

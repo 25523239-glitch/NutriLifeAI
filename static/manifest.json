@@ -1,0 +1,24 @@
+{
+  "name": "NutriLife AI - Personal Nutrition & Health Assistant",
+  "short_name": "NutriLife AI",
+  "description": "Asisten nutrisi, kesehatan, kebugaran, dan gaya hidup personal berbasis AI.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#047857",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/app/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,74 +1,143 @@
+"""Gym & Fitness Nutrition: skrining medis, akuntansi energi tanpa double counting,
+workout planner terstruktur, pencatatan kardio & beban (set/rep/beban/istirahat), dan nutrisi latihan."""
+from __future__ import annotations
+
+from datetime import timedelta
+
+import pandas as pd
 import streamlit as st
 
-from nutrilife import db, recommender, ui
-from nutrilife.config import ACTIVITY_TYPES
-from nutrilife.health import estimate_burn
-from nutrilife.timeutil import iso, today
+from nutrilife import db, design_system, fitness, recommender, ui
+from nutrilife.config import ACTIVITY_TYPES, INTENSITY_FACTORS
+from nutrilife.timeutil import iso
 
-st.title("Gym & Fitness Nutrition")
-st.caption("Kebutuhan gizi untuk hari latihan, pengaturan waktu makan sebelum/sesudah latihan, dan pencatatan aktivitas.")
+design_system.render_page_header(
+    "Gym & Fitness Nutrition",
+    "Perencanaan latihan aman, pencatatan set/repetisi/beban, estimasi pembakaran kalori tanpa penghitungan ganda TDEE, serta nutrisi pra dan pasca latihan.",
+)
 
 if not ui.require_profile():
     st.stop()
 
+u = ui.user()
 p = ui.profile()
 tg = ui.targets(p)
-w = p["weight_kg"]
-losing = "turun_bb" in p["goals"]
+today_d = ui.user_today()
+today_iso = iso(today_d)
+w = tg["weight_used_kg"]
 
-st.subheader("Target hari latihan")
-extra = 100 if losing else 200
+today_acts = db.get_activities(u["id"], today_iso, today_iso)
+energy_acc = fitness.energy_accounting(p, tg, today_acts)
+screen = fitness.medical_exercise_screening(p)
+guide = fitness.workout_nutrition_guide(p, tg)
+
+# Skrining keamanan medis
+if screen["risk_level"] == "tinggi":
+    st.error("Mode Kehati-hatian Latihan Aktif: " + " ".join(screen["advisories"]), icon=":material/health_and_safety:")
+elif screen["advisories"]:
+    st.warning("Catatan Keselamatan Latihan: " + " ".join(screen["advisories"]), icon=":material/warning:")
+
 c = st.columns(4)
-c[0].metric("Kalori", f"{tg['calories'] + extra} kkal", f"+{extra} dari hari biasa", delta_color="off")
-c[1].metric("Protein", f"{tg['protein_g']} g", f"{tg['protein_g'] / w:.1f} g/kg", delta_color="off")
-c[2].metric("Karbohidrat", f"{tg['carbs_g']} g")
-c[3].metric("Air", f"{tg['water_ml']} ml")
-if p["gym_days"] == 0:
-    st.info("Jadwal gym di profil masih 0 hari. Atur di Profil agar planner menyertakan sesi latihan.")
+c[0].metric("Target Kalori Harian (TDEE)", f"{tg['calories']} kkal", f"Sudah mencakup aktivitas '{p['activity']}'", delta_color="off")
+c[1].metric("Estimasi Burn Tercatat", f"{energy_acc['gross_logged_kcal']} kkal", f"Tambahan di atas TDEE: +{energy_acc['incremental_above_tdee_kcal']} kkal", delta_color="off")
+c[2].metric("Target Protein", f"{tg['protein_g']} g", f"{tg['protein_g'] / max(w, 1):.1f} g/kg BB", delta_color="off")
+c[3].metric("Target Hidrasi", f"{tg['water_ml']} ml", f"Pra-latihan: {guide['hydration_pre_ml']}", delta_color="off")
+st.caption(energy_acc["explanation"])
 
-st.subheader("Waktu makan di sekitar latihan")
-post_protein = min(max(0.3 * w, 20), 40)
-st.table(
-    {
-        "Waktu": ["1-3 jam sebelum", "Selama latihan (> 60 menit)", "Dalam 2 jam sesudah"],
-        "Anjuran": [
-            f"Karbohidrat ~{w:.0f} g (1 g/kg) + protein ~{0.25 * w:.0f} g, rendah lemak dan serat",
-            "Air 150-250 ml tiap 15-20 menit; tambahkan karbohidrat cepat bila sesi panjang",
-            f"Protein ~{post_protein:.0f} g (0,3 g/kg) + karbohidrat {0.5 * w:.0f}-{w:.0f} g" + ("; batasi karbohidrat bila fokus defisit kalori" if losing else ""),
-        ],
-    }
-)
-st.caption(f"Cairan: minum sekitar {5 * w:.0f}-{7 * w:.0f} ml (5-7 ml/kg) 2-4 jam sebelum latihan. Sesudah latihan, ganti 1,25-1,5 L per kg berat badan yang hilang saat berkeringat.")
+tab_plan, tab_cardio, tab_strength, tab_nutr = st.tabs([
+    "Program Latihan",
+    "Catat Aktivitas & Kardio",
+    "Log Beban (Set / Rep / Beban)",
+    "Nutrisi & Hidrasi Latihan",
+])
 
-allowed = recommender.recommend(p, tg, meal=None, top_n=200)
-pre = [r for r in allowed if r["food"]["carbs"] >= 20 and r["food"]["fat"] <= 8 and r["food"]["calories"] <= 400][:5]
-post = [r for r in allowed if r["food"]["protein"] >= 15][:5]
-c1, c2 = st.columns(2)
-with c1:
-    st.markdown("**Ide makanan pra-latihan**")
-    for r in pre or []:
-        f = r["food"]
-        st.markdown(f"- {f['name']}: {f['calories']:.0f} kkal, karbo {f['carbs']:g} g")
-    if not pre:
-        st.caption("Tidak ada pilihan yang lolos filter profil Anda.")
-with c2:
-    st.markdown("**Ide makanan pasca-latihan**")
-    for r in post or []:
-        f = r["food"]
-        st.markdown(f"- {f['name']}: protein {f['protein']:g} g, {f['calories']:.0f} kkal")
-    if not post:
-        st.caption("Tidak ada pilihan yang lolos filter profil Anda.")
+with tab_plan:
+    wplan = fitness.generate_workout_plan(p)
+    st.markdown(f"**{wplan['summary']}**")
+    for sess in wplan["sessions"]:
+        with st.expander(f"{sess['day']} - {sess['focus']}", expanded=True):
+            st.dataframe(pd.DataFrame(sess["exercises"]), hide_index=True, width="stretch")
 
-st.divider()
-st.subheader("Catat latihan")
-with st.form("activity_form", clear_on_submit=True):
-    c = st.columns([2, 1, 1])
-    act = c[0].selectbox("Jenis aktivitas", list(ACTIVITY_TYPES))
-    minutes = c[1].number_input("Durasi (menit)", 5, 480, 45, step=5)
-    day = c[2].date_input("Tanggal", value=today())
-    notes = st.text_input("Catatan (opsional)", placeholder="mis. latihan dada, 4 set")
-    kcal = estimate_burn(ACTIVITY_TYPES[act], w, minutes)
-    st.caption(f"Estimasi pembakaran: sekitar {kcal} kkal (MET {ACTIVITY_TYPES[act]}, berat {w:g} kg). Angka ini perkiraan kasar.")
-    if st.form_submit_button("Simpan aktivitas", type="primary", icon=":material/fitness_center:"):
-        db.add_activity(ui.user()["id"], iso(day), act, minutes, kcal, notes)
-        st.toast("Aktivitas tersimpan.", icon=":material/check:")
+with tab_cardio:
+    st.subheader("Catat Aktivitas Olahraga")
+    with st.form("activity_form", clear_on_submit=True):
+        c1, c2, c3, c4 = st.columns([2, 1, 1.3, 1.2])
+        act = c1.selectbox("Jenis aktivitas", list(ACTIVITY_TYPES))
+        minutes = c2.number_input("Durasi (menit)", 5, 480, 45, step=5)
+        intensity = c3.selectbox("Intensitas", list(INTENSITY_FACTORS), index=1, format_func=lambda k: INTENSITY_FACTORS[k][0])
+        day = c4.date_input("Tanggal", value=today_d)
+        notes = st.text_input("Catatan (opsional)", placeholder="mis. lari zona 2 di taman")
+        est_kcal = fitness.calculate_activity_burn(act, w, minutes, intensity)
+        st.caption(f"Estimasi pembakaran kotor: sekitar **{est_kcal} kkal** (MET {ACTIVITY_TYPES[act]}, berat {w:g} kg). Angka merupakan estimasi, bukan pengukuran langsung.")
+        if st.form_submit_button("Simpan Aktivitas", type="primary", icon=":material/fitness_center:"):
+            db.add_activity(u["id"], iso(day), act, minutes, est_kcal, notes, intensity=intensity)
+            st.toast("Aktivitas olahraga tersimpan.", icon=":material/check:")
+            st.rerun()
+
+    hist_acts = db.get_activities(u["id"], iso(today_d - timedelta(days=13)), today_iso)
+    if hist_acts:
+        st.markdown("##### Riwayat Aktivitas 14 Hari Terakhir")
+        for a in hist_acts[::-1][:10]:
+            ac1, ac2, ac3 = st.columns([4, 2, 1], vertical_alignment="center")
+            ac1.markdown(f"**{a['log_date']}** | {a['activity']} ({a.get('intensity') or 'sedang'}) {a.get('notes') or ''}")
+            ac2.markdown(f"{a['minutes']:.0f} menit | ~{a['kcal_burned']:.0f} kkal (est.)")
+            if ac3.button("", key=f"gym_del_a_{a['id']}", icon=":material/delete:", help="Hapus aktivitas"):
+                db.delete_activity(u["id"], a["id"])
+                st.rerun()
+
+with tab_strength:
+    st.subheader("Catat Latihan Kekuatan (Set, Repetisi, Beban, Istirahat)")
+    with st.form("workout_log_form", clear_on_submit=True):
+        w1, w2, w3 = st.columns([2, 1.2, 1])
+        ex_name = w1.text_input("Nama gerakan*", placeholder="mis. Dumbbell Goblet Squat / Push-up")
+        muscle = w2.selectbox("Kelompok otot", ["Dada", "Punggung", "Kaki", "Bahu", "Lengan", "Core", "Seluruh tubuh"])
+        w_date = w3.date_input("Tanggal", value=today_d, key="wl_date")
+
+        w4, w5, w6, w7, w8 = st.columns(5)
+        sets = w4.number_input("Set", 1, 20, 3)
+        reps = w5.number_input("Repetisi", 1, 100, 10)
+        load_kg = w6.number_input("Beban (kg, 0=bodyweight)", 0.0, 500.0, 0.0, 2.5)
+        rest_sec = w7.number_input("Istirahat (detik)", 15, 300, 60, step=15)
+        rpe = w8.number_input("RPE (1-10)", 1.0, 10.0, 7.0, 0.5)
+        w_notes = st.text_input("Catatan teknik / progres")
+        if st.form_submit_button("Simpan Log Latihan", type="primary", icon=":material/add:"):
+            if not ex_name.strip():
+                st.error("Nama gerakan wajib diisi.")
+            else:
+                db.add_workout_log(u["id"], iso(w_date), ex_name, sets, reps, load_kg, rest_sec, muscle, rpe, w_notes)
+                st.toast("Log latihan kekuatan tersimpan.", icon=":material/check:")
+                st.rerun()
+
+    wlogs = db.get_workout_logs(u["id"], iso(today_d - timedelta(days=29)), today_iso)
+    if wlogs:
+        wdf = pd.DataFrame(wlogs)
+        wdf["volume"] = wdf["sets"] * wdf["reps"] * wdf["load_kg"].clip(lower=1.0)
+        st.dataframe(
+            wdf[["log_date", "exercise_name", "muscle_group", "sets", "reps", "load_kg", "rest_sec", "rpe"]].iloc[::-1],
+            hide_index=True,
+            width="stretch",
+        )
+        vol_day = wdf.groupby("log_date")["volume"].sum()
+        if len(vol_day) >= 2:
+            st.markdown("**Progres Volume Latihan 30 Hari**")
+            st.line_chart(vol_day)
+    else:
+        st.caption("Belum ada log latihan beban 30 hari terakhir.")
+
+with tab_nutr:
+    st.subheader("Panduan Nutrisi & Hidrasi Sekitar Latihan")
+    st.table({
+        "Fase": ["Sebelum latihan (1-3 jam)", "Saat latihan (>60 menit)", "Sesudah latihan (<2 jam)", "Hidrasi"],
+        "Rekomendasi": [guide["pre_workout"], guide["intra_workout"], guide["post_workout"], f"Pra: {guide['hydration_pre_ml']}. {guide['hydration_post_note']}"],
+    })
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown("**Rekomendasi Makanan Pra-Latihan**")
+        for r in recommender.recommend(p, tg, meal=None, top_n=4, user_id=u["id"], context="pre_workout"):
+            f = r["food"]
+            st.markdown(f"- **{f['name']}** ({f['calories']:.0f} kkal, karbo {f['carbs']:g} g, lemak {f['fat']:g} g)")
+    with c2:
+        st.markdown("**Rekomendasi Makanan Pasca-Latihan**")
+        for r in recommender.recommend(p, tg, meal=None, top_n=4, user_id=u["id"], context="post_workout"):
+            f = r["food"]
+            st.markdown(f"- **{f['name']}** (protein {f['protein']:g} g, {f['calories']:.0f} kkal)")

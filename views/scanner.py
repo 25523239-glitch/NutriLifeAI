@@ -1,75 +1,150 @@
-﻿import pandas as pd
+"""AI Food Scanner: kamera/unggah gambar, validasi keamanan file, deteksi kualitas/non-makanan,
+prediksi Top-3 MobileNetV2 (jika terlatih), konfirmasi wajib, dan piring multi-komponen manual."""
+from __future__ import annotations
+
+import pandas as pd
 import streamlit as st
-from PIL import Image
 
-from nutrilife import ui
-from nutrilife.classifier import FoodClassifier, is_confident
-from nutrilife.config import MEALS, MIN_CONFIDENCE
-from nutrilife.foods import food_for_ml_class, load_foods
+from nutrilife import db, design_system, rules, ui
+from nutrilife.classifier import (
+    FoodClassifier,
+    classify_confidence_status,
+    validate_and_load_image,
+)
+from nutrilife.config import MAX_UPLOAD_MB, MEALS, MIN_CONFIDENCE
+from nutrilife.foods import load_foods
+from nutrilife.timeutil import iso
 
-st.title("AI Food Scanner")
-st.caption("Foto makanan dengan kamera atau unggah gambar. Model mengenali jenis makanan, lalu aplikasi menampilkan gizi dan kesesuaiannya.")
+design_system.render_page_header(
+    "AI Food Scanner",
+    "Unggah atau ambil foto makanan. Aplikasi memvalidasi gambar, menjalankan model klasifikasi jika aktif, lalu mewajibkan konfirmasi porsi sebelum dicatat.",
+)
 
 if not ui.require_profile():
     st.stop()
 
 
-@st.cache_resource(show_spinner="Memuat model...")
+@st.cache_resource(show_spinner="Memuat model AI...")
 def get_classifier() -> FoodClassifier:
     return FoodClassifier()
 
 
 clf = get_classifier()
 if clf.available:
-    st.success(f"Model MobileNetV2 aktif ({len(clf.labels)} kelas makanan).", icon=":material/neurology:")
+    st.success(f"Model klasifikasi aktif ({len(clf.labels)} kelas makanan Indonesia).", icon=":material/neurology:")
 else:
-    st.warning(
-        f"Pengenalan otomatis belum aktif. {clf.error}  \nAnda tetap bisa mengunggah foto dan memilih makanannya secara manual.",
+    st.info(
+        f"Mode manual aktif. {clf.error}  \nAnda tetap dapat memfoto makanan, mengecek gizi & keselamatan alergi, serta mencatatnya.",
         icon=":material/info:",
     )
 
-tab_cam, tab_up = st.tabs(["Kamera", "Unggah gambar"])
+st.caption(
+    "Penting: Foto tidak dapat menentukan berat porsi, minyak tersembunyi, garam, maupun alergen secara pasti. "
+    "Selalu verifikasi jenis dan jumlah porsi sebelum mencatat."
+)
+
+tab_cam, tab_up = st.tabs(["Kamera langsung", "Unggah gambar (JPG/PNG/WEBP)"])
 with tab_cam:
-    shot = st.camera_input("Ambil foto makanan", label_visibility="collapsed")
+    shot = st.camera_input("Ambil foto makanan", key="scanner_camera")
 with tab_up:
-    upload = st.file_uploader("Pilih gambar (JPG/PNG)", type=["jpg", "jpeg", "png", "webp"], label_visibility="collapsed")
+    upload = st.file_uploader(
+        f"Pilih gambar (maks {MAX_UPLOAD_MB:g} MB)",
+        type=["jpg", "jpeg", "png", "webp"],
+        key="scanner_upload",
+    )
 
 source_file = shot or upload
 if source_file is None:
+    design_system.render_empty_state(
+        "Belum ada foto dipilih",
+        "Ambil foto makanan langsung dari kamera atau unggah gambar JPG/PNG/WEBP.",
+        "Setelah foto diunggah, Anda dapat mengonfirmasi 1 makanan utama atau menyusun beberapa komponen makanan dalam 1 piring.",
+    )
     st.stop()
 
-try:
-    image = Image.open(source_file)
-    image.load()
-except Exception:  # noqa: BLE001
-    st.error("File gambar tidak dapat dibaca. Coba foto lain.")
+check = validate_and_load_image(source_file.getvalue(), max_mb=MAX_UPLOAD_MB)
+if not check.ok or check.image is None:
+    st.error(check.error or "File gambar tidak valid.", icon=":material/error:")
     st.stop()
 
-col_img, col_res = st.columns([1, 1.4])
-col_img.image(image, caption="Gambar yang dianalisis", width="stretch")
+for warn in check.warnings or []:
+    st.warning(warn, icon=":material/warning:")
 
-foods = load_foods()
+col_img, col_res = st.columns([1, 1.35], gap="large")
+with col_img:
+    st.image(check.image, caption=f"Preview ({check.format_name}, {check.dimensions[0]}x{check.dimensions[1]} px)", width="stretch")
+    st.caption("Untuk mengambil ulang foto, klik 'Clear photo' atau unggah file baru di atas.")
+
+u = ui.user()
+foods = load_foods(user_id=u["id"])
 default_id = None
+
 with col_res:
     if clf.available:
-        with st.spinner("Mengenali makanan..."):
-            preds = clf.predict(image, top_k=3)
-        top = preds[0]
-        chart_df = pd.DataFrame({"Makanan": [p.food["name"] if p.food else p.label for p in preds], "Keyakinan": [p.confidence for p in preds]}).set_index("Makanan")
-        st.markdown("##### Hasil klasifikasi")
+        with st.spinner("Menganalisis foto makanan..."):
+            preds = clf.predict(check.image, top_k=3)
+        status = classify_confidence_status(preds, likely_non_food=check.likely_non_food)
+        chart_df = pd.DataFrame(
+            {"Makanan": [p.food["name"] if p.food else p.label for p in preds], "Keyakinan (%)": [round(p.confidence * 100, 1) for p in preds]}
+        ).set_index("Makanan")
+        st.markdown("##### Top-3 Kandidat Prediksi AI")
         st.bar_chart(chart_df, horizontal=True, height=160)
-        if is_confident(top) and top.food:
-            st.success(f"Terdeteksi: **{top.food['name']}** (keyakinan {top.confidence:.0%})")
-            default_id = top.food["id"]
+        top = preds[0]
+        if status == "non_food":
+            st.error("Gambar terdeteksi kemungkinan bukan foto makanan. Pastikan foto jelas atau pilih makanan manual.")
+        elif status == "unknown":
+            st.warning("Makanan tidak dikenali dengan pasti (keyakinan < 30%). Silakan pilih manual di bawah.")
+        elif status == "low_confidence":
+            st.warning(f"Keyakinan model rendah ({top.confidence:.0%}, di bawah ambang {MIN_CONFIDENCE:.0%}). Wajib periksa kandidat atau koreksi manual.")
+            default_id = top.food["id"] if top.food else None
         else:
-            st.warning(f"Keyakinan model rendah (di bawah {MIN_CONFIDENCE:.0%}). Pastikan hasilnya benar sebelum dipakai.")
+            st.success(f"Kandidat utama: **{top.food['name']}** (keyakinan {top.confidence:.0%})")
             default_id = top.food["id"] if top.food else None
     else:
-        st.markdown("##### Pilih makanan pada foto")
+        st.markdown("##### Konfirmasi Makanan pada Foto (Fallback Manual)")
+        st.caption("Model CNN belum aktif pada lingkungan ini; pilih makanan yang sesuai dengan foto Anda.")
+
+    mode = st.radio(
+        "Komposisi foto",
+        ["Satu makanan", "Beberapa makanan dalam satu piring (multi-komponen manual)"],
+        horizontal=True,
+    )
 
     ids = list(foods.index)
-    index = ids.index(default_id) if default_id in ids else 0
-    chosen_id = st.selectbox("Konfirmasi / koreksi makanan", ids, index=index, format_func=lambda i: foods.loc[i, "name"])
+    if mode == "Satu makanan":
+        idx = ids.index(default_id) if default_id in ids else 0
+        chosen_id = st.selectbox("Konfirmasi / koreksi jenis makanan", ids, index=idx, format_func=lambda i: foods.loc[i, "name"])
+    else:
+        st.caption("Model klasifikasi satu-label tidak mendeteksi banyak makanan otomatis. Pilih setiap komponen pada piring Anda secara manual:")
+        multi_ids = st.multiselect(
+            "Komponen makanan pada foto",
+            ids,
+            default=[default_id] if default_id in ids else [],
+            format_func=lambda i: foods.loc[i, "name"],
+        )
 
 st.divider()
-ui.food_detail(foods.loc[chosen_id].to_dict(), key=f"scan_{chosen_id}", source="scan")
+if mode == "Satu makanan":
+    ui.food_detail(foods.loc[chosen_id].to_dict(), key=f"scan_{chosen_id}", source="scan")
+else:
+    if not multi_ids:
+        st.info("Pilih minimal satu komponen makanan untuk menghitung total gizi piring ini.")
+    else:
+        prof = ui.profile()
+        tg = ui.targets(prof)
+        parts = []
+        pcols = st.columns(min(len(multi_ids), 3))
+        for i, fid in enumerate(multi_ids):
+            mult = pcols[i % len(pcols)].number_input(
+                f"{foods.loc[fid, 'name']} (porsi)", 0.25, 10.0, 1.0, 0.25, key=f"scan_m_{fid}"
+            )
+            parts.append((foods.loc[fid].to_dict(), mult))
+        meal_sel = st.selectbox("Waktu makan", list(MEALS), index=1, format_func=MEALS.get, key="scan_multi_meal")
+        ev = rules.evaluate(parts, prof, tg, meal_sel, daily_consumed=ui.today_consumed())
+        ui.macro_metrics(ev["nutrients"])
+        ui.assessment_box(ev)
+        if st.button("Konfirmasi & Catat Seluruh Komponen Piring", type="primary", icon=":material/add:"):
+            day_str = iso(ui.user_today())
+            for f_item, m in parts:
+                db.add_food_log(u["id"], day_str, meal_sel, f_item, m, "scan_multi")
+            st.toast(f"{len(parts)} komponen piring dicatat ke {MEALS[meal_sel].lower()}.", icon=":material/check:")

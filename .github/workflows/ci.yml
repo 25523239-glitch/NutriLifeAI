@@ -2,12 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feat/*"]
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  test:
+  quality-and-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,6 +21,12 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          pip install pytest
-      - name: Run tests
-        run: python -m pytest tests -q
+          pip install pytest pytest-cov ruff bandit
+      - name: Lint with Ruff
+        run: ruff check nutrilife views tests scripts app.py
+      - name: Static security scan (Bandit)
+        run: bandit -r nutrilife views app.py -ll -q
+      - name: Run unit, integration, security & AppTest suite
+        run: pytest --cov=nutrilife --cov-report=term-missing -v
+      - name: Verify Docker build
+        run: docker build --build-arg WITH_ML=0 -t nutrilife-ci:test .

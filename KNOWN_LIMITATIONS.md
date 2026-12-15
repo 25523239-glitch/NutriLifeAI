@@ -1,0 +1,13 @@
+# KNOWN LIMITATIONS & EXTERNAL BLOCKERS - NUTRILIFE AI
+
+Dokumen ini mencatat secara transparan seluruh keterbatasan teknis, lingkungan, klinis, dan operasional yang ada pada release candidate v2.0.0.
+
+| Area | Keterbatasan / Blocker | Dampak | Mitigasi yang Sudah Diimplementasikan |
+|---|---|---|---|
+| **Model AI CNN (TensorFlow)** | Host berjalan pada Python 3.14.0 (TensorFlow mendukung 3.10-3.12) dan repositori belum memiliki dataset gambar makanan Indonesia berlisensi sah | Klasifikasi foto otomatis belum aktif secara default | Pipeline training & evaluasi diperkuat (`train/`), fallback manual & piring multi-komponen aktif penuh, status `untrained` ditampilkan jujur |
+| **Live Browser Screenshot QA (Chrome MCP)** | Koneksi `chrome_devtools` MCP timeout menunggu persetujuan dialog *"Allow remote debugging?"* di Google Chrome | Screenshot otomatis browser desktop/mobile belum terambil pada sesi ini | Seluruh 21 halaman + Dark Mode + Planner + Auth diverifikasi lewat Streamlit `AppTest` dan health probe HTTP lokal |
+| **Docker Build Verification Lokal** | Docker Desktop daemon tidak sedang berjalan di host Windows (`docker_engine` pipe tidak ditemukan) | Build image Docker lokal tidak dapat dieksekusi saat audit akhir | `Dockerfile`, `docker-compose.yml`, `scripts/start.sh`, dan langkah `docker build` di `.github/workflows/ci.yml` telah disusun dan diperiksa |
+| **Live Wearable Sync** | Apple Health (HealthKit) & Android Health Connect butuh aplikasi mobile native; Fitbit/Garmin butuh OAuth2 partner credentials | Tidak ada sinkronisasi background live via web browser | Arsitektur jujur dengan consent, scope, deduplikasi, revoke, serta impor nyata file resmi Apple Health XML, CSV, dan JSON |
+| **OCR Gambar & Barcode Kamera** | Bergantung pada binary OS `tesseract-ocr` dan `libzbar` yang belum terpasang di host Windows ini | Pembacaan OCR foto/barcode kamera otomatis tidak aktif tanpa binary OS | Parser & normalisasi teks label nilai gizi (kJ/kkal/garam/natrium/per-100g) + input barcode lokal & Open Food Facts berfungsi penuh |
+| **PWA & Background Push** | Streamlit mengelola shell HTML server-side dan tidak menjalankan service worker push background secara native saat tab ditutup | Aplikasi tidak diklaim sebagai PWA penuh atau push OS background | Manifest, icon PNG, dan service worker static-only disediakan (`static/`), dengan keterangan jujur pada halaman Pengingat |
+| **Validasi Klinis & Hukum** | Pengujian software tidak menggantikan audit dokter, ahli gizi terdaftar, dan konsultan hukum UU PDP | Tidak boleh dipasarkan sebagai perangkat medis atau klaim kepatuhan hukum tersertifikasi | Disclaimer medis, mode perlindungan remaja/hamil/kondisi berat, dan rujukan klinis ditampilkan konsisten |

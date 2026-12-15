@@ -3,12 +3,24 @@ services:
     build:
       context: .
       args:
-        WITH_ML: "0"   # ganti "1" setelah model dilatih
+        WITH_ML: "${WITH_ML:-0}"
     ports:
-      - "8501:8501"
+      - "${PORT:-8501}:8501"
+    environment:
+      NUTRILIFE_ENV: "${NUTRILIFE_ENV:-production}"
+      NUTRILIFE_DB_PATH: "/data/nutrilife.db"
+      NUTRILIFE_BACKUP_DIR: "/data/backups"
+      NUTRILIFE_TZ: "${NUTRILIFE_TZ:-Asia/Jakarta}"
+      NUTRILIFE_AI_PROVIDER: "${NUTRILIFE_AI_PROVIDER:-local}"
+      NUTRILIFE_OPENFOODFACTS_ENABLED: "${NUTRILIFE_OPENFOODFACTS_ENABLED:-1}"
     volumes:
       - nutrilife_data:/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
 volumes:
   nutrilife_data:
