@@ -1,17 +1,54 @@
+# Python Virtual Environment
+.venv/
+.venv311/
+venv/
+env/
+
+# Python Cache
 __pycache__/
 *.pyc
-.venv/
-venv/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Operating System
 .DS_Store
+Thumbs.db
+
+# Environment Variables & Security
 .env
 .env.*
 !.env.example
+.streamlit/secrets.toml
+*.pem
+*.key
 
-# data pengguna & dataset mentah tidak boleh masuk repositori
+# User Data & Raw Dataset
 data_store/
 data_raw/
 dataset/
+
+# Local Database
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Logs & Backups
+*.log
+backups/
+
+# Testing & Coverage
+.coverage
+htmlcov/
+.coverage.*
+
+# Build Artifacts
+build/
+dist/
+*.egg-info/
