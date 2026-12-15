@@ -9,7 +9,7 @@
 
 | Kategori Status | Jumlah | Rincian |
 |---|---:|---|
-| **Passed** | **61** | `tests/test_app.py` (24 passed: seluruh 21 halaman + Login + Dark Mode + Admin RBAC + Planner->Tracker), `tests/test_core.py` (14 passed), `tests/test_comprehensive.py` (18 passed), `tests/test_coverage_boost.py` (5 passed) |
+| **Passed** | **69** | `tests/test_app.py` (24 passed), `tests/test_audit_regressions.py` (8 passed: regresi audit independen & interactive E2E), `tests/test_core.py` (14 passed), `tests/test_comprehensive.py` (18 passed), `tests/test_coverage_boost.py` (5 passed) |
 | **Failed** | **0** | Seluruh bug yang ditemukan selama pengujian telah diperbaiki beserta regression tests |
 | **Skipped** | **0** | Tidak ada test yang di-skip atau dihapus |
 | **Blocked (Eksternal)** | **3** | (1) Live training/evaluasi TensorFlow CNN (Python 3.14 tidak didukung TF & tidak ada dataset berlisensi), (2) Live Chrome screenshot QA (`chrome_devtools` MCP timeout pada dialog *"Allow remote debugging?"*), (3) Live Docker build lokal (Docker Desktop engine tidak aktif di host) |
@@ -27,25 +27,25 @@ Diukur menggunakan instrumen eksekusi nyata (`trace` + `ast` pada `nutrilife/`) 
 | `fitness.py` | 68 | 68 | **100.0%** |
 | `grocery.py` | 72 | 71 | **98.6%** |
 | `logging_util.py` | 31 | 30 | **96.8%** |
-| `health.py` | 311 | 299 | **96.1%** |
+| `health.py` | 317 | 305 | **96.2%** |
 | `migrations.py` | 96 | 92 | **95.8%** |
 | `reports.py` | 150 | 143 | **95.3%** |
 | `planner.py` | 323 | 305 | **94.4%** |
 | `rules.py` | 205 | 193 | **94.1%** |
 | `recommender.py` | 172 | 159 | **92.4%** |
-| `reminders.py` | 52 | 47 | **90.4%** |
 | `foods.py` | 257 | 232 | **90.3%** |
 | `auth.py` | 126 | 113 | **89.7%** |
-| `db.py` | 614 | 543 | **88.4%** |
+| `reminders.py` | 54 | 48 | **88.9%** |
 | `wearables.py` | 111 | 97 | **87.4%** |
-| `recipes.py` | 77 | 66 | **85.7%** |
+| `db.py` | 641 | 559 | **87.2%** |
+| `recipes.py` | 78 | 67 | **85.9%** |
 | `timeutil.py` | 20 | 17 | **85.0%** |
-| `assistant.py` | 147 | 119 | **81.0%** |
+| `assistant.py` | 148 | 123 | **83.1%** |
+| `classifier.py` | 144 | 92 | **63.9%** (cabang inferensi TF tidak aktif pada Python 3.14) |
 | `barcode_ocr.py` | 131 | 78 | **59.5%** (cabang jaringan live OFF & pyzbar/tesseract opsional) |
-| `classifier.py` | 144 | 78 | **54.2%** (cabang inferensi TF tidak aktif pada Python 3.14) |
-| **TOTAL CORE (`nutrilife/`)** | **3.155** | **2.798** | **88.7%** |
+| **TOTAL CORE (`nutrilife/`)** | **3.192** | **2.840** | **89.0%** |
 
-Target coverage >= 85% untuk business logic utama **TERPENUHI (88,7%)**, dengan modul klinis/keselamatan kritis di atas 94% (`health.py` 96,1%, `rules.py` 94,1%, `planner.py` 94,4%, `migrations.py` 95,8%, `reports.py` 95,3%).
+Target coverage >= 85% untuk business logic utama **TERPENUHI (89,0%)**, dengan modul klinis/keselamatan kritis di atas 94% (`health.py` 96,2%, `rules.py` 94,1%, `planner.py` 94,4%, `migrations.py` 95,8%, `reports.py` 95,3%).
 
 ---
 
@@ -55,14 +55,14 @@ Diukur melalui `scripts/benchmark.py` dan live health probe Streamlit (`/_stcore
 
 | Operasi | Baseline (v1.0) | Setelah Upgrade (v2.0) | Catatan |
 |---|---:|---:|---|
-| Startup Streamlit (`/_stcore/health`) | 2,54 s | **2,53 s** | Tanpa regresi meski 21 halaman & 239 makanan |
-| Load katalog makanan (cached, 239 entri) | - | **1,77 ms** | `lru_cache` katalog bawaan |
-| Fuzzy search (`'nasgor'`) | - | **42,40 ms** | Termasuk sinonim & typo tolerance |
-| Safety Engine evaluasi hidangan gabungan | - | **13,98 ms** | 4 status, alergi, kondisi & kumulatif |
-| Hybrid Recommender (top 8) | - | **23,82 ms** | Safety gate -> hybrid scoring |
-| MILP Smart Planner (7 hari) | - | **262,05 ms** | Deviasi energi rata-rata **2,0%** |
-| MILP Smart Planner (30 hari) | - | **932,57 ms** | Deviasi energi rata-rata **2,1%** |
-| Health Report + Ekspor PDF (7 hari + grafik) | - | **98,29 ms** | `fpdf2` + Matplotlib |
+| Startup Streamlit (`/_stcore/health`) | 2,54 s | **2,56 s** | Tanpa regresi meski 21 halaman & 239 makanan; manifest & sw.js 200 OK |
+| Load katalog makanan (cached, 239 entri) | - | **1,74 ms** | `lru_cache` katalog bawaan |
+| Fuzzy search (`'nasgor'`) | - | **38,86 ms** | Termasuk sinonim & typo tolerance |
+| Safety Engine evaluasi hidangan gabungan | - | **13,04 ms** | 4 status, alergi, kondisi & kumulatif |
+| Hybrid Recommender (top 8) | - | **22,56 ms** | Safety gate -> hybrid scoring |
+| MILP Smart Planner (7 hari) | - | **253,38 ms** | Deviasi energi rata-rata **2,0%** |
+| MILP Smart Planner (30 hari) | - | **942,29 ms** | Deviasi energi rata-rata **2,1%** |
+| Health Report + Ekspor PDF (7 hari + grafik) | - | **106,76 ms** | `fpdf2` + Matplotlib |
 
 ---
 
@@ -80,6 +80,7 @@ Seluruh 17 pasangan warna utama pada Light Mode dan Dark Mode diuji dengan rumus
 2. **Bug `fpdf2` horizontal margin (`nutrilife/reports.py`):** `multi_cell(0, ...)` melempar `FPDFException` setelah `cell(..., ln=1)` -> diperbaiki dengan `pdf.set_x(pdf.l_margin)` & `XPos.LMARGIN`/`YPos.NEXT`; diverifikasi oleh `test_page_renders_without_error[views/reports.py]` & `test_recipes_grocery_reminders_wearables_and_pdf_reports`.
 3. **Bug duplikasi widget key (`views/planner.py`):** tab Harian dan Mingguan merender item hari ini dengan key sama -> diperbaiki dengan parameter `scope` unik; diverifikasi oleh `test_planner_generate_and_tracker`.
 4. **Bug false-positive retrieval (`nutrilife/assistant.py`):** kata *"natrium"* dan sapaan *"salam"* sempat memicu fuzzy lookup makanan yang tidak relevan -> diperbaiki lewat perluasan stop-word dan pencocokan eksak nama/alias; diverifikasi oleh `test_ai_assistant_grounding_injection_medical_guard_and_rate_limit` & `test_fitness_grocery_recipes_wearables_barcode_reminders_branches`.
+5. **Temuan Audit Independen `v2.0.0-rc2` (`tests/test_audit_regressions.py`):** 8 regression test baru untuk `NaN`-to-`int` crash (`budget_planner.py`, `ui.py`, `recipes.py`), proteksi IDOR `upsert_food_item` & RBAC data-layer (`db.py`), redaksi `audit_logs` + kelengkapan `export_user_data`, rotasi sesi `change_password`, Adjusted Body Weight protein obesitas berat (`health.py`), alergen `susu` pada `sandwich_telur_gandum` + pembersihan 283 sel spasi di `foods.csv`, format satuan Metrik/Imperial + validasi `HH:MM`, serta E2E interaktif (60/60 lulus). Lihat [INDEPENDENT_FINAL_AUDIT.md](INDEPENDENT_FINAL_AUDIT.md).
 
 ---
 

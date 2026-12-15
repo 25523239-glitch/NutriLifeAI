@@ -13,7 +13,6 @@ from typing import Any
 import pandas as pd
 
 from .config import DATA_DIR, FOOD_CATEGORIES
-from .exceptions import ValidationError
 
 NUTRIENTS = ["calories", "carbs", "protein", "fat", "sat_fat", "sugar", "sodium_mg", "fiber"]
 OPTIONAL_NUTRIENTS = ["trans_fat", "added_sugar", "cholesterol_mg", "calcium_mg", "iron_mg", "potassium_mg", "vitamin_c_mg"]

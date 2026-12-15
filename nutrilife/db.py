@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -10,9 +11,9 @@ from typing import Any
 
 from . import auth, migrations
 from .config import BACKUP_DIR, DB_PATH, RESET_TOKEN_TTL_MINUTES, SESSION_TTL_HOURS
-from .exceptions import AuthError, AuthorizationError, DataError, ValidationError
+from .exceptions import AuthError, AuthorizationError, ValidationError
 from .health import DEFAULT_PROFILE
-from .logging_util import get_logger, log_event
+from .logging_util import get_logger, log_event, redact_payload
 
 MAX_FAILED = 5
 LOCK_MINUTES = 5
@@ -75,7 +76,7 @@ def log_audit(
     metadata: dict | None = None,
     conn: sqlite3.Connection | None = None,
 ) -> None:
-    payload = json.dumps(metadata or {}, ensure_ascii=False, default=str)
+    payload = json.dumps(redact_payload(metadata or {}), ensure_ascii=False, default=str)
     sql = (
         "INSERT INTO audit_logs (user_id, actor_role, action, target_type, target_id, status, metadata_json, created_at) "
         "VALUES (?,?,?,?,?,?,?,?)"
@@ -99,7 +100,9 @@ def log_error(module: str, message: str, severity: str = "ERROR") -> None:
         log_event(_LOGGER, 40, "Failed to write error_log", module=module)
 
 
-def get_audit_logs(limit: int = 100) -> list[dict]:
+def get_audit_logs(limit: int = 100, *, actor_role: str = "admin") -> list[dict]:
+    if actor_role != "admin":
+        raise AuthorizationError("Akses khusus admin.")
     with connect() as conn:
         rows = conn.execute(
             "SELECT a.*, u.username FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id "
@@ -109,7 +112,9 @@ def get_audit_logs(limit: int = 100) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def get_error_logs(limit: int = 100) -> list[dict]:
+def get_error_logs(limit: int = 100, *, actor_role: str = "admin") -> list[dict]:
+    if actor_role != "admin":
+        raise AuthorizationError("Akses khusus admin.")
     with connect() as conn:
         rows = conn.execute("SELECT * FROM error_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
@@ -302,21 +307,39 @@ def verify_user_password(user_id: int, password: str) -> bool:
     return auth.verify_password(password, row["password_hash"], row["salt"])
 
 
-def change_password(user_id: int, current_password: str, new_password: str, confirm_password: str) -> None:
+def change_password(
+    user_id: int,
+    current_password: str,
+    new_password: str,
+    confirm_password: str,
+    *,
+    rotate_session: bool = False,
+) -> str | None:
+    """Ubah kata sandi, cabut seluruh sesi lama, dan (opsional) terbitkan token sesi baru untuk sesi aktif."""
     if not verify_user_password(user_id, current_password):
         raise AuthError("Kata sandi saat ini tidak sesuai.")
     err = auth.validate_password(new_password, confirm_password)
     if err:
         raise ValidationError(err)
     pw_hash, salt = auth.hash_password(new_password)
-    now = _now().isoformat()
+    now_dt = _now()
+    now = now_dt.isoformat()
+    new_session: str | None = None
     with connect() as conn:
         conn.execute(
             "UPDATE users SET password_hash = ?, salt = ?, hash_algo = ?, password_changed_at = ? WHERE id = ?",
             (pw_hash, salt, auth.preferred_hash_algo(), now, user_id),
         )
         conn.execute("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL", (now, user_id))
+        if rotate_session:
+            new_session = auth.generate_token(32)
+            expires = (now_dt + timedelta(hours=SESSION_TTL_HOURS)).isoformat()
+            conn.execute(
+                "INSERT INTO sessions (user_id, token_hash, created_at, expires_at, last_seen_at) VALUES (?,?,?,?,?)",
+                (user_id, auth.hash_token(new_session), now, expires, now),
+            )
         log_audit(user_id, "password_changed", conn=conn)
+    return new_session
 
 
 def request_password_reset_with_recovery(username: str, recovery_code: str) -> str:
@@ -432,6 +455,7 @@ def export_user_data(user_id: int) -> dict:
         "health_measurements", "target_history", "profile_history", "recipes",
         "grocery_lists", "grocery_items", "favorites", "food_feedback", "reminders",
         "wearable_connections", "wearable_imports", "consent_records",
+        "ai_conversations", "ai_messages", "user_food_prices", "search_history",
     )
     with connect() as conn:
         user = conn.execute(
@@ -653,12 +677,27 @@ def delete_health_measurement(user_id: int, meas_id: int) -> None:
 
 
 # ------------------------------------------------------------- makanan kustom & katalog DB
+def _safe_opt_int(val: Any) -> int | None:
+    if val is None or val == "":
+        return None
+    try:
+        f = float(val)
+        return int(round(f)) if math.isfinite(f) else None
+    except (TypeError, ValueError):
+        return None
+
+
 def upsert_food_item(item: dict, owner_user_id: int | None = None) -> str:
     now = _now().isoformat()
     fid = str(item["id"]).strip().lower().replace(" ", "_")
     if not fid:
         raise ValidationError("ID makanan wajib diisi.")
     with connect() as conn:
+        # Cegah IDOR: pengguna biasa tidak boleh menimpa makanan global atau milik pengguna lain
+        if owner_user_id is not None:
+            existing = conn.execute("SELECT owner_user_id FROM food_items WHERE id = ?", (fid,)).fetchone()
+            if existing is not None and existing["owner_user_id"] != owner_user_id:
+                raise AuthorizationError("ID makanan sudah digunakan dan bukan milik akun Anda.")
         conn.execute(
             """
             INSERT INTO food_items (
@@ -722,7 +761,7 @@ def upsert_food_item(item: dict, owner_user_id: int | None = None) -> str:
                 ";".join(item["meals"]) if isinstance(item.get("meals"), list) else str(item.get("meals", "makan_siang;makan_malam")),
                 str(item.get("ml_class", "")),
                 str(item.get("barcode", "")),
-                int(item["price_idr"]) if item.get("price_idr") is not None else None,
+                _safe_opt_int(item.get("price_idr")),
                 str(item.get("data_source", "user_input")),
                 item.get("verified_date"),
                 str(item.get("confidence_level", "user_reported")),
@@ -763,10 +802,16 @@ def delete_food_item(food_id: str, owner_user_id: int | None = None, is_admin: b
             conn.execute("DELETE FROM food_items WHERE id = ? AND owner_user_id = ?", (food_id, owner_user_id))
 
 
-def moderate_food_item(food_id: str, status: str, admin_user_id: int) -> None:
+def moderate_food_item(food_id: str, status: str, admin_user_id: int, *, actor_role: str | None = None) -> None:
     if status not in ("approved", "rejected", "pending", "private"):
         raise ValidationError("Status moderasi tidak valid.")
     with connect() as conn:
+        role = actor_role
+        if role is None:
+            row = conn.execute("SELECT role FROM users WHERE id = ?", (admin_user_id,)).fetchone()
+            role = row["role"] if row else "user"
+        if role != "admin":
+            raise AuthorizationError("Akses khusus admin untuk moderasi makanan.")
         conn.execute(
             "UPDATE food_items SET moderation_status = ?, updated_at = ? WHERE id = ?",
             (status, _now().isoformat(), food_id),

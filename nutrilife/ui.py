@@ -44,6 +44,46 @@ def current_theme() -> str:
     return "light"
 
 
+def is_imperial(prefs: dict | None = None) -> bool:
+    p = prefs if prefs is not None else (preferences() if "user" in st.session_state else {})
+    return str(p.get("units", "")).startswith("Imperial")
+
+
+def fmt_weight(kg: float | None, prefs: dict | None = None) -> str:
+    if kg is None:
+        return "Tidak tersedia"
+    if is_imperial(prefs):
+        return f"{float(kg) * 2.20462:.1f} lb"
+    return f"{float(kg):g} kg"
+
+
+def fmt_weight_delta(delta_kg: float | None, prefs: dict | None = None) -> str:
+    if delta_kg is None:
+        return "Tidak tersedia"
+    if is_imperial(prefs):
+        return f"{float(delta_kg) * 2.20462:+.1f} lb"
+    return f"{float(delta_kg):+.1f} kg"
+
+
+def fmt_height(cm: float | None, prefs: dict | None = None) -> str:
+    if cm is None:
+        return "Tidak tersedia"
+    if is_imperial(prefs):
+        total_in = float(cm) / 2.54
+        ft = int(total_in // 12)
+        inch = round(total_in % 12, 1)
+        return f"{ft}'{inch:g}\""
+    return f"{float(cm):g} cm"
+
+
+def fmt_water(ml: float | None, prefs: dict | None = None) -> str:
+    if ml is None:
+        return "Belum dicatat"
+    if is_imperial(prefs):
+        return f"{float(ml) / 29.5735:.1f} fl oz"
+    return f"{int(round(float(ml)))} ml"
+
+
 def user_today():
     tz_name = preferences().get("timezone") if "user" in st.session_state else None
     return today(tz_name)
@@ -219,8 +259,9 @@ def food_detail(food: dict, key: str, default_meal: str = "makan_siang", source:
             badges.append("Vegan")
         elif food.get("vegetarian"):
             badges.append("Vegetarian")
-        if food.get("price_idr"):
-            badges.append(f"Est. Rp {int(food['price_idr']):,}")
+        raw_price = food.get("price_idr")
+        if raw_price is not None and not pd.isna(raw_price) and float(raw_price) > 0:
+            badges.append(f"Est. Rp {int(round(float(raw_price))):,}")
         st.caption(" | ".join(badges))
         if food.get("description"):
             st.write(food["description"])

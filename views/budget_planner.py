@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pandas as pd
 import streamlit as st
 
 from nutrilife import db, design_system, grocery, planner, ui
@@ -76,7 +77,7 @@ with tab_opt:
         d1_meals = [it for it in prev["items"] if it["date"] == iso(today_d) and it["category"] in ("sarapan", "makan_siang", "camilan", "makan_malam")]
         st.markdown("##### Pratinjau Menu Hari Pertama")
         for it in d1_meals:
-            st.markdown(f"- **{it['category'].replace('_', ' ').title()}**: {it['title']} — _{it['detail']}_")
+            st.markdown(f"- **{it['category'].replace('_', ' ').title()}**: {it['title']} | _{it['detail']}_")
 
         b1, b2 = st.columns(2)
         if b1.button("Terapkan ke Smart Planner", type="primary", icon=":material/calendar_month:", width="stretch"):
@@ -96,7 +97,12 @@ with tab_prices:
     foods = load_foods(user_id=u["id"])
     with st.form("custom_price_form"):
         p1, p2, p3 = st.columns([2.5, 1.2, 1.5])
-        pfid = p1.selectbox("Pilih makanan", list(foods.index), format_func=lambda i: f"{foods.loc[i, 'name']} (ref: Rp {int(foods.loc[i, 'price_idr'] or 0):,})")
+        def _fmt_price_opt(i: str) -> str:
+            raw_p = foods.loc[i, "price_idr"]
+            price_s = f"Rp {int(round(float(raw_p))):,}" if pd.notna(raw_p) else "belum ada ref"
+            return f"{foods.loc[i, 'name']} (ref: {price_s})"
+
+        pfid = p1.selectbox("Pilih makanan", list(foods.index), format_func=_fmt_price_opt)
         p_val = p2.number_input("Harga lokal (Rp / porsi)", 500, 500000, 10000, step=500)
         p_loc = p3.text_input("Lokasi / pasar (opsional)", placeholder="mis. Pasar Minggu, Warteg")
         if st.form_submit_button("Simpan Harga Lokal", type="primary", icon=":material/save:"):

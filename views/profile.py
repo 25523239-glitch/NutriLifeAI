@@ -5,9 +5,9 @@ import base64
 from io import BytesIO
 
 import streamlit as st
-from PIL import Image, ImageOps
+from PIL import ImageOps
 
-from nutrilife import db, design_system, ui
+from nutrilife import classifier, db, design_system, reminders, ui
 from nutrilife.config import (
     ACTIVITY_LEVELS,
     CONDITIONS,
@@ -65,11 +65,12 @@ with st.expander("Foto profil (opsional)", expanded=False):
     photo_file = c_up.file_uploader("Unggah foto profil (JPG/PNG, maks 2 MB)", type=["jpg", "jpeg", "png"])
     if photo_file is not None:
         raw = photo_file.getvalue()
-        if len(raw) > 2 * 1024 * 1024:
-            st.error("Ukuran foto profil maksimal 2 MB.")
+        chk = classifier.validate_and_load_image(raw, max_mb=2.0)
+        if not chk.ok or chk.image is None:
+            st.error(chk.error or "Foto profil tidak valid.")
         else:
             try:
-                im = ImageOps.fit(ImageOps.exif_transpose(Image.open(BytesIO(raw))).convert("RGB"), (160, 160))
+                im = ImageOps.fit(chk.image, (160, 160))
                 buf = BytesIO()
                 im.save(buf, format="JPEG", quality=85)
                 p["photo_b64"] = base64.b64encode(buf.getvalue()).decode("ascii")
@@ -269,12 +270,19 @@ if submitted:
         "waist_cm": p.get("waist_cm"),
     }
     errs = validate_profile_inputs(data)
+    for t_lbl, t_val in (
+        ("Jam sarapan", t_sarapan), ("Jam makan siang", t_siang), ("Jam camilan", t_camilan),
+        ("Jam makan malam", t_malam), ("Jam olahraga", workout_time),
+        ("Jam tidur", sleep_bedtime), ("Jam bangun", sleep_waketime),
+    ):
+        if t_val.strip() and not reminders.is_valid_hhmm(t_val):
+            errs.append(f"{t_lbl} harus berformat HH:MM (00:00 sampai 23:59).")
     if errs:
         for e in errs:
             st.error(e)
     else:
         db.save_profile(u["id"], data)
-        db.save_preferences(u["id"], timezone=tz_sel, units=units_sel)
+        prefs = db.save_preferences(u["id"], timezone=tz_sel, units=units_sel)
         today_str = iso(ui.user_today())
         db.upsert_daily(u["id"], today_str, weight_kg=float(weight))
         tg_new = ui.targets(data)
@@ -303,8 +311,11 @@ c = st.columns(4)
 c[0].metric("IMT", value, bmi_category(value), delta_color="off")
 c[1].metric("Target Kalori", f"{tg['calories']} kkal", f"Makro: {tg['macro_kcal_total']} kkal", delta_color="off")
 c[2].metric("Target Protein", f"{tg['protein_g']} g", f"Karbo {tg['carbs_g']}g | Lemak {tg['fat_g']}g", delta_color="off")
-c[3].metric("Target Cairan", f"{tg['water_ml']} ml", f"Serat >= {tg['fiber_min_g']} g", delta_color="off")
-st.caption(f"Formula aktif: {tg['eer_formula']} | Berat acuan: {tg['weight_used_kg']:g} kg ({tg['weight_source']})")
+c[3].metric("Target Cairan", ui.fmt_water(tg["water_ml"], prefs), f"Serat >= {tg['fiber_min_g']} g", delta_color="off")
+st.caption(
+    f"Formula aktif: {tg['eer_formula']} | Berat acuan: {ui.fmt_weight(tg['weight_used_kg'], prefs)} "
+    f"({tg['weight_source']}) | Tinggi: {ui.fmt_height(p['height_cm'], prefs)}"
+)
 for note in tg["notes"]:
     if note not in conflicts:
         st.info(note)

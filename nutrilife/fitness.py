@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .config import ACTIVITY_LEVELS, ACTIVITY_TYPES, COMPLEX_MEDICAL_CONDITIONS, INTENSITY_FACTORS, LEGACY_ACTIVITY_MAP
+from .config import ACTIVITY_TYPES, INTENSITY_FACTORS, LEGACY_ACTIVITY_MAP
 from .health import bmr, estimate_burn
 
 

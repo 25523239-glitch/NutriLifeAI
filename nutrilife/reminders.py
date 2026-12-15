@@ -13,10 +13,17 @@ memerlukan konfigurasi worker/SMTP eksternal terpisah.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 from typing import Any
 
 from .timeutil import now_local
+
+HHMM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def is_valid_hhmm(value: str) -> bool:
+    return bool(HHMM_RE.match(str(value or "").strip()))
 
 REMINDER_CATEGORIES = {
     "makan": "Waktu makan",

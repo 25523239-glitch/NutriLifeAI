@@ -1,5 +1,15 @@
 # CHANGELOG - NUTRILIFE AI
 
+## [2.0.0-rc2] - 2026-12-15 (Independent Final Audit Hardening)
+
+### Perbaikan Audit Independen
+- **Runtime Crash (`NaN`-to-`int`):** Memperbaiki `ValueError: cannot convert float NaN to integer` pada `views/budget_planner.py`, `nutrilife/ui.py`, `nutrilife/recipes.py`, dan `nutrilife/db.py` ketika pengguna memiliki makanan kustom tanpa estimasi harga.
+- **Keamanan Data Layer (IDOR & RBAC):** Memblokir upaya IDOR overwrite lintas akun pada `db.upsert_food_item`; menegakkan `actor_role == "admin"` pada `db.moderate_food_item`, `db.get_audit_logs`, dan `db.get_error_logs`; menerapkan `redact_payload` pada `db.log_audit`; melengkapi 4 tabel yang terlewat di `db.export_user_data`; mengeraskan unggah foto profil dengan `classifier.validate_and_load_image` dan menampilkannya di sidebar.
+- **Session Rotation (`change_password`):** `db.change_password(..., rotate_session=True)` mencabut seluruh sesi lama dan menerbitkan token sesi baru untuk sesi aktif sehingga pengguna tidak terlempar saat mengubah kata sandi.
+- **Klinis & Data Makanan:** Menggunakan Adjusted Body Weight untuk target protein & cairan pada dewasa dengan IMT > 30 (`nutrilife/health.py`); memindahkan alergen `susu` ke `allergens` pada `sandwich_telur_gandum` dan membersihkan 283 sel spasi kosong di `nutrilife/data/foods.csv`.
+- **Dark Mode, Satuan & Kelengkapan UI:** Menambahkan styling Dark Mode WCAG AA untuk widget native Streamlit (`nutrilife/design_system.py`), mengaktifkan format satuan Metrik/Imperial lintas halaman (`nutrilife/ui.py`), melengkapi form makanan Admin tanpa nilai hardcoded, menambahkan edit item di `views/grocery.py`, penampil kebijakan/disclaimer penuh di `views/about.py`, validasi format `HH:MM`, perbaikan caption pagination `views/search.py`, serta menghapus 10 unused imports & 2 em-dash.
+- **Pengujian:** Menambahkan `tests/test_audit_regressions.py` (**69/69 pytest passed**, **60/60 interactive E2E passed**, **89,0% core coverage**) dan menerbitkan [INDEPENDENT_FINAL_AUDIT.md](INDEPENDENT_FINAL_AUDIT.md).
+
 ## [2.0.0] - 2026-12-15
 
 ### Perbaikan Bug Kritis

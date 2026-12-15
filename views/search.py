@@ -110,8 +110,8 @@ with tab_search:
         page_size = 20
         total_pages = max(1, (len(all_matches) + page_size - 1) // page_size)
         pg_c1, pg_c2 = st.columns([3, 1], vertical_alignment="center")
-        pg_c1.caption(f"Menampilkan {len(all_matches)} makanan cocok (halaman {1 if total_pages == 1 else ''})")
-        page_num = pg_c2.number_input("Halaman", 1, total_pages, 1, key="srch_page") if total_pages > 1 else 1
+        page_num = int(pg_c2.number_input("Halaman", 1, total_pages, 1, key="srch_page")) if total_pages > 1 else 1
+        pg_c1.caption(f"Menampilkan {len(all_matches)} makanan cocok (halaman {page_num} dari {total_pages})")
         page_df = all_matches.iloc[(page_num - 1) * page_size : page_num * page_size]
 
         chosen = st.selectbox(

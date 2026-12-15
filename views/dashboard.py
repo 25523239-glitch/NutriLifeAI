@@ -59,7 +59,10 @@ with r4:
 
 st.write("")
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Hidrasi", f"{water} / {tg['water_ml']} ml" if water is not None else f"Belum dicatat / {tg['water_ml']} ml")
+m1.metric(
+    "Hidrasi",
+    f"{ui.fmt_water(water, prefs)} / {ui.fmt_water(tg['water_ml'], prefs)}" if water is not None else f"Belum dicatat / {ui.fmt_water(tg['water_ml'], prefs)}",
+)
 m2.metric(
     "Aktivitas (est.)",
     f"{energy_info['gross_logged_kcal']} kkal" if acts else "0 menit",
@@ -68,13 +71,13 @@ m2.metric(
 )
 m3.metric("Tidur semalam", f"{sleep:g} jam" if sleep is not None else "Belum dicatat", f"Target {tg['sleep_hours']:g} jam", delta_color="off")
 bmi_val = bmi(tg["weight_used_kg"], prof["height_cm"])
-m4.metric("IMT & Berat Acuan", f"{bmi_val} ({tg['weight_used_kg']:g} kg)", bmi_category(bmi_val), delta_color="off")
+m4.metric("IMT & Berat Acuan", f"{bmi_val} ({ui.fmt_weight(tg['weight_used_kg'], prefs)})", bmi_category(bmi_val), delta_color="off")
 
 # Progress bar tambahan untuk hidrasi & serat
 p1, p2 = st.columns(2)
 with p1:
     w_pct = min((water or 0) / max(tg["water_ml"], 1), 1.0)
-    st.progress(w_pct, text=f"Hidrasi: {(water or 0)} / {tg['water_ml']} ml ({w_pct:.0%})")
+    st.progress(w_pct, text=f"Hidrasi: {ui.fmt_water(water or 0, prefs)} / {ui.fmt_water(tg['water_ml'], prefs)} ({w_pct:.0%})")
 with p2:
     f_pct = min(eaten["fiber"] / max(tg["fiber_min_g"], 1), 1.0)
     st.progress(f_pct, text=f"Serat: {eaten['fiber']:.1f} / {tg['fiber_min_g']} g ({f_pct:.0%})")
@@ -171,8 +174,11 @@ with right:
         wdf = pd.DataFrame(w_points, columns=["Tanggal", "Berat (kg)"]).set_index("Tanggal")
         st.line_chart(wdf, height=200, color=design_system.get_tokens(theme)["chart_primary"])
         delta_w = w_points[-1][1] - w_points[0][1]
-        st.caption(f"Perubahan 30 hari: {delta_w:+.1f} kg ({w_points[0][1]:g} kg ke {w_points[-1][1]:g} kg).")
+        st.caption(
+            f"Perubahan 30 hari: {ui.fmt_weight_delta(delta_w, prefs)} "
+            f"({ui.fmt_weight(w_points[0][1], prefs)} ke {ui.fmt_weight(w_points[-1][1], prefs)})."
+        )
     elif len(w_points) == 1:
-        st.caption(f"Tercatat 1 titik berat badan: {w_points[0][1]:g} kg pada {w_points[0][0]}. Catat kembali di Tracker untuk melihat tren.")
+        st.caption(f"Tercatat 1 titik berat badan: {ui.fmt_weight(w_points[0][1], prefs)} pada {w_points[0][0]}. Catat kembali di Tracker untuk melihat tren.")
     else:
         st.caption("Belum ada catatan berat badan dalam 30 hari terakhir. Catat berat badan berkala di Tracker.")

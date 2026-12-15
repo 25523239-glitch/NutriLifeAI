@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
-import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -28,6 +27,7 @@ prof = ui.profile()
 tg = ui.targets(prof)
 today_d = ui.user_today()
 theme = ui.current_theme()
+prefs = ui.preferences()
 
 tab_day, tab_progress = st.tabs(["Catat Harian", "Grafik & Perkembangan"])
 
@@ -108,7 +108,11 @@ with tab_day:
     cw = st.columns([2.2, 1, 1, 1], vertical_alignment="center")
     cw[0].progress(
         min(w_display / max(day_tg["water_ml"], 1), 1.0),
-        text=f"Air: {water} / {day_tg['water_ml']} ml" if water is not None else f"Air belum dicatat (target {day_tg['water_ml']} ml)",
+        text=(
+            f"Air: {ui.fmt_water(water, prefs)} / {ui.fmt_water(day_tg['water_ml'], prefs)}"
+            if water is not None
+            else f"Air belum dicatat (target {ui.fmt_water(day_tg['water_ml'], prefs)})"
+        ),
     )
     for col, ml in zip(cw[1:], (250, 500, -250)):
         if col.button(f"{ml:+d} ml", key=f"water_{ml}", width="stretch"):
@@ -250,7 +254,10 @@ with tab_progress:
             st.line_chart(wdf.set_index("log_date")[["weight_kg"]].rename(columns={"weight_kg": "Berat (kg)"}), color=tk["chart_primary"])
             if len(wdf) >= 2:
                 change = wdf["weight_kg"].iloc[-1] - wdf["weight_kg"].iloc[0]
-                st.caption(f"Perubahan pada rentang ini: {change:+.1f} kg ({wdf['weight_kg'].iloc[0]:g} kg -> {wdf['weight_kg'].iloc[-1]:g} kg).")
+                st.caption(
+                    f"Perubahan pada rentang ini: {ui.fmt_weight_delta(change, prefs)} "
+                    f"({ui.fmt_weight(wdf['weight_kg'].iloc[0], prefs)} -> {ui.fmt_weight(wdf['weight_kg'].iloc[-1], prefs)})."
+                )
 
         d_idx = daily_df.set_index("log_date").reindex(index)
         c1, c2 = st.columns(2)

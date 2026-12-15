@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from nutrilife import db, design_system, grocery, recipes, ui
-from nutrilife.config import COOKING_EQUIPMENT, MEALS
+from nutrilife.config import COOKING_EQUIPMENT
 from nutrilife.foods import allergen_labels, load_foods
 from nutrilife.timeutil import iso
 
@@ -149,7 +149,7 @@ with tab_custom:
         else:
             built = recipes.build_custom_recipe(
                 c_rname, pairs, int(c_serv), c_steps.splitlines(), prof, tg,
-                user_id=u["id"], prep_minutes=int(c_min),
+                user_id=u["id"], prep_minutes=int(c_min), strict_allergen=strict,
             )
             db.save_recipe(
                 u["id"], built["name"], int(c_serv), int(c_min), "kustom",

@@ -20,6 +20,7 @@ if not ui.require_profile():
 u = ui.user()
 p = ui.profile()
 tg = ui.targets(p)
+prefs = ui.preferences()
 meas_list = db.get_health_measurements(u["id"], limit=100)
 latest = meas_list[0] if meas_list else None
 
@@ -27,7 +28,7 @@ value = bmi(tg["weight_used_kg"], p["height_cm"])
 low, high = ideal_weight_range(p["height_cm"])
 c = st.columns(4)
 c[0].metric("IMT (Kemenkes RI)", value, bmi_category(value), delta_color="off")
-c[1].metric("Rentang berat acuan", f"{low} - {high} kg", "Tidak membedakan otot vs lemak", delta_color="off")
+c[1].metric("Rentang berat acuan", f"{ui.fmt_weight(low, prefs)} - {ui.fmt_weight(high, prefs)}", "Tidak membedakan otot vs lemak", delta_color="off")
 c[2].metric("BMR (Mifflin-St Jeor)", f"{bmr(p, weight_override=tg['weight_used_kg']):.0f} kkal")
 c[3].metric("TDEE (Estimasi)", f"{tdee(p, weight_override=tg['weight_used_kg']):.0f} kkal")
 
@@ -160,7 +161,7 @@ with tab_targets:
         "Lemak jenuh (maks.)": f"{tg['sat_fat_max_g']} g",
         "Gula bebas/tambahan (maks.)": f"{tg['sugar_max_g']} g",
         "Natrium (maks.)": f"{tg['sodium_max_mg']} mg",
-        "Air minum": f"{tg['water_ml']} ml",
+        "Air minum": ui.fmt_water(tg["water_ml"], prefs),
         "Tidur": f"{tg['sleep_hours']:g} jam",
         "Acuan Kalsium (AKG)": f"{micro.get('calcium_mg', 1000):.0f} mg",
         "Acuan Zat Besi (AKG)": f"{micro.get('iron_mg', 9):.0f} mg",

@@ -69,6 +69,91 @@ def inject_theme(theme: str = "light") -> dict[str, str]:
     btn_bg = "#047857"
     btn_hover = "#065F46"
 
+    dark_widget_css = ""
+    if theme == "dark":
+        dark_widget_css = """
+    /* Dark Mode: cakupan menyeluruh untuk widget bawaan Streamlit agar tetap kontras WCAG AA */
+    [data-testid="stHeader"], [data-testid="stBottom"], [data-testid="stBottom"] > div {
+        background-color: var(--nl-bg) !important;
+        color: var(--nl-text) !important;
+    }
+    [data-testid="stToolbar"] *, [data-testid="stSidebarNav"] * {
+        color: var(--nl-text) !important;
+    }
+    .stTextInput input, .stNumberInput input, .stTextArea textarea,
+    .stDateInput input, .stTimeInput input,
+    [data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="textarea"] {
+        background-color: var(--nl-surface) !important;
+        color: var(--nl-text) !important;
+        border-color: var(--nl-border) !important;
+        -webkit-text-fill-color: var(--nl-text) !important;
+    }
+    input::placeholder, textarea::placeholder {
+        color: var(--nl-muted) !important;
+        -webkit-text-fill-color: var(--nl-muted) !important;
+    }
+    [data-baseweb="select"] > div, [data-baseweb="popover"] > div,
+    [data-baseweb="menu"], ul[role="listbox"] {
+        background-color: var(--nl-surface) !important;
+        color: var(--nl-text) !important;
+        border-color: var(--nl-border) !important;
+    }
+    ul[role="listbox"] li, [role="option"] {
+        color: var(--nl-text) !important;
+    }
+    ul[role="listbox"] li:hover, [role="option"]:hover {
+        background-color: var(--nl-surface-alt) !important;
+    }
+    [data-testid="stNumberInput"] button {
+        background-color: var(--nl-surface-alt) !important;
+        color: var(--nl-text) !important;
+        border-color: var(--nl-border) !important;
+    }
+    [data-testid="stExpander"] {
+        background-color: var(--nl-surface) !important;
+        border: 1px solid var(--nl-border) !important;
+        border-radius: var(--nl-radius-md);
+    }
+    [data-testid="stExpander"] summary, [data-testid="stExpander"] summary span {
+        color: var(--nl-text) !important;
+    }
+    [data-testid="stChatMessage"] {
+        background-color: var(--nl-surface) !important;
+        border: 1px solid var(--nl-border) !important;
+        border-radius: var(--nl-radius-md);
+    }
+    [data-testid="stFileUploader"] section {
+        background-color: var(--nl-surface) !important;
+        border-color: var(--nl-border) !important;
+        color: var(--nl-text) !important;
+    }
+    [data-testid="stAlert"] {
+        background-color: var(--nl-surface-alt) !important;
+        border: 1px solid var(--nl-border) !important;
+        color: var(--nl-text) !important;
+    }
+    [data-baseweb="tab-list"] button {
+        color: var(--nl-muted) !important;
+    }
+    [data-baseweb="tab-list"] button[aria-selected="true"] {
+        color: var(--nl-primary) !important;
+    }
+    code, pre, [data-testid="stCode"] {
+        background-color: var(--nl-surface-alt) !important;
+        color: var(--nl-text) !important;
+    }
+    table, th, td {
+        color: var(--nl-text) !important;
+        border-color: var(--nl-border) !important;
+    }
+    th {
+        background-color: var(--nl-surface-alt) !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        border-color: var(--nl-border) !important;
+    }
+        """
+
     css = f"""
     <style>
     :root {{
@@ -252,6 +337,7 @@ def inject_theme(theme: str = "light") -> dict[str, str]:
             animation: none !important;
         }}
     }}
+    {dark_widget_css}
     </style>
     """
     st.markdown(css, unsafe_allow_html=True)

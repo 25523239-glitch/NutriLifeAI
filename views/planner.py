@@ -7,7 +7,7 @@ from datetime import timedelta
 import pandas as pd
 import streamlit as st
 
-from nutrilife import db, design_system, grocery, planner, ui
+from nutrilife import db, design_system, grocery, ui
 from nutrilife.config import MEALS
 from nutrilife.health import profile_signature
 from nutrilife.planner import CATEGORY_LABELS, format_meal_item, generate_plan_with_report, parse_ref, swap_meal_options

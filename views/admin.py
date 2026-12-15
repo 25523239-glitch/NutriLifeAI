@@ -70,6 +70,7 @@ with tab_foods:
             db.log_audit(u["id"], "admin_import_foods", actor_role="admin", metadata={"imported": res["imported"]})
 
     with st.expander("Tambah / Perbarui Satu Entri Makanan Global"):
+        all_alg = allergen_labels()
         with st.form("admin_food_form", clear_on_submit=True):
             a1, a2, a3 = st.columns([1.2, 2, 1.5])
             fid = a1.text_input("ID unik*", placeholder="mis. soto_tangkar")
@@ -77,16 +78,31 @@ with tab_foods:
             fcat = a3.selectbox("Kategori", FOOD_CATEGORIES)
             b1, b2, b3, b4, b5 = st.columns(5)
             fpg = b1.number_input("Porsi (g)", 1.0, 2000.0, 150.0)
-            fcal = b2.number_input("Kalori", 0.0, 3000.0, 200.0)
+            fcal = b2.number_input("Kalori (kkal)", 0.0, 3000.0, 200.0)
             fcarb = b3.number_input("Karbo (g)", 0.0, 400.0, 20.0)
             fprot = b4.number_input("Protein (g)", 0.0, 200.0, 12.0)
             ffat = b5.number_input("Lemak (g)", 0.0, 200.0, 8.0)
+            d1, d2, d3, d4, d5 = st.columns(5)
+            fsat = d1.number_input("Lemak jenuh (g)", 0.0, 100.0, 2.0)
+            fsug = d2.number_input("Gula (g)", 0.0, 200.0, 2.0)
+            fsod = d3.number_input("Natrium (mg)", 0.0, 10000.0, 200.0)
+            ffib = d4.number_input("Serat (g)", 0.0, 100.0, 2.0)
+            fprice = d5.number_input("Est. harga (Rp, 0=kosong)", 0, 500000, 0, step=1000)
+            fing = st.text_input("Bahan penyusun utama*", placeholder="mis. daging sapi, santan, kunyit")
+            falg = st.multiselect("Alergen yang diketahui", list(all_alg), format_func=all_alg.get)
+            h1, h2, h3 = st.columns(3)
+            fhalal = h1.selectbox("Status halal", ["tidak_diketahui", "halal_umum", "halal_terverifikasi", "non_halal"])
+            fveg = h2.checkbox("Vegetarian")
+            fvegan = h3.checkbox("Vegan")
             fsrc = st.text_input("Sumber referensi*", value="TKPI Kemenkes RI")
             if st.form_submit_button("Simpan ke Katalog Global", type="primary"):
                 rec = {
                     "id": fid, "name": fname, "category": fcat, "portion_desc": f"1 porsi ({fpg:g} g)",
                     "portion_g": fpg, "calories": fcal, "carbs": fcarb, "protein": fprot, "fat": ffat,
-                    "sat_fat": round(ffat * 0.3, 1), "sugar": 0.0, "sodium_mg": 250.0, "fiber": 1.0,
+                    "sat_fat": fsat, "sugar": fsug, "sodium_mg": fsod, "fiber": ffib,
+                    "ingredients": fing.strip(), "allergens": falg, "may_contain": [],
+                    "halal_status": fhalal, "vegetarian": fveg or fvegan, "vegan": fvegan,
+                    "price_idr": int(fprice) if fprice > 0 else None,
                     "data_source": fsrc, "confidence_level": "verified_reference",
                 }
                 errs = validate_food_record(rec)
@@ -110,10 +126,10 @@ with tab_mod:
             mc1.markdown(f"**{pf['name']}** ({pf['category']}) | {pf['calories']} kkal | P {pf['protein']}g | K {pf['carbs']}g | L {pf['fat']}g")
             mc1.caption(f"Bahan: {pf.get('ingredients') or 'kosong'} | Alergen: {pf.get('allergens') or '-'}")
             if mc2.button("Setujui", key=f"mod_ok_{pf['id']}", type="primary", width="stretch"):
-                db.moderate_food_item(pf["id"], "approved", u["id"])
+                db.moderate_food_item(pf["id"], "approved", u["id"], actor_role=u["role"])
                 st.rerun()
             if mc3.button("Tolak", key=f"mod_no_{pf['id']}", width="stretch"):
-                db.moderate_food_item(pf["id"], "rejected", u["id"])
+                db.moderate_food_item(pf["id"], "rejected", u["id"], actor_role=u["role"])
                 st.rerun()
 
 with tab_users:
@@ -151,8 +167,8 @@ with tab_sys:
 with tab_logs:
     l1, l2 = st.tabs(["Audit Logs", "Error Logs"])
     with l1:
-        alogs = db.get_audit_logs(limit=100)
+        alogs = db.get_audit_logs(limit=100, actor_role=u["role"])
         st.dataframe(pd.DataFrame(alogs) if alogs else pd.DataFrame([{"info": "Belum ada audit log"}]), hide_index=True, width="stretch")
     with l2:
-        elogs = db.get_error_logs(limit=100)
+        elogs = db.get_error_logs(limit=100, actor_role=u["role"])
         st.dataframe(pd.DataFrame(elogs) if elogs else pd.DataFrame([{"info": "Tidak ada error tercatat"}]), hide_index=True, width="stretch")

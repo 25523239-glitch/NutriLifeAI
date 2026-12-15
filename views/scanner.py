@@ -140,7 +140,8 @@ else:
             )
             parts.append((foods.loc[fid].to_dict(), mult))
         meal_sel = st.selectbox("Waktu makan", list(MEALS), index=1, format_func=MEALS.get, key="scan_multi_meal")
-        ev = rules.evaluate(parts, prof, tg, meal_sel, daily_consumed=ui.today_consumed())
+        strict = bool(ui.preferences().get("strict_allergen_mode", True))
+        ev = rules.evaluate(parts, prof, tg, meal_sel, daily_consumed=ui.today_consumed(), strict_allergen=strict)
         ui.macro_metrics(ev["nutrients"])
         ui.assessment_box(ev)
         if st.button("Konfirmasi & Catat Seluruh Komponen Piring", type="primary", icon=":material/add:"):

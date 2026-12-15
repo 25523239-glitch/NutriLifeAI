@@ -52,8 +52,10 @@ with tab_sec:
         new_pw2 = st.text_input("Ulangi kata sandi baru", type="password")
         if st.form_submit_button("Perbarui Kata Sandi", type="primary", icon=":material/password:"):
             try:
-                db.change_password(u["id"], old_pw, new_pw, new_pw2)
-                st.success("Kata sandi berhasil diubah. Demi keamanan, sesi lain dicabut; silakan login ulang jika diminta.")
+                new_tok = db.change_password(u["id"], old_pw, new_pw, new_pw2, rotate_session=True)
+                if new_tok:
+                    st.session_state["user"] = {**u, "session_token": new_tok}
+                st.success("Kata sandi berhasil diubah. Seluruh sesi di perangkat lain telah dicabut dan sesi aktif Anda telah dirotasi dengan aman.")
             except (AuthError, ValidationError) as exc:
                 st.error(str(exc))
 

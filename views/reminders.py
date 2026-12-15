@@ -34,9 +34,12 @@ with st.expander("Preferensi Notifikasi, Zona Waktu & Jam Hening (Quiet Hours)",
         q_start = c3.text_input("Mulai jam hening (HH:MM)", value=prefs.get("quiet_start") or "22:00")
         q_end = c4.text_input("Selesai jam hening (HH:MM)", value=prefs.get("quiet_end") or "06:00")
         if st.form_submit_button("Simpan Preferensi Notifikasi", type="primary"):
-            db.save_preferences(u["id"], notifications_enabled=notif_on, timezone=tz_sel, quiet_start=q_start, quiet_end=q_end)
-            st.toast("Preferensi notifikasi disimpan.", icon=":material/check:")
-            st.rerun()
+            if (q_start.strip() and not reminders.is_valid_hhmm(q_start)) or (q_end.strip() and not reminders.is_valid_hhmm(q_end)):
+                st.error("Format jam hening harus HH:MM (00:00 sampai 23:59).")
+            else:
+                db.save_preferences(u["id"], notifications_enabled=notif_on, timezone=tz_sel, quiet_start=q_start.strip(), quiet_end=q_end.strip())
+                st.toast("Preferensi notifikasi disimpan.", icon=":material/check:")
+                st.rerun()
 
 rem_list = db.get_reminders(u["id"])
 if not rem_list:
@@ -92,6 +95,8 @@ with st.expander("Tambah Pengingat Baru"):
         if st.form_submit_button("Tambah Pengingat", type="primary", icon=":material/add:"):
             if not rtitle.strip():
                 st.error("Judul pengingat wajib diisi.")
+            elif not reminders.is_valid_hhmm(rtime):
+                st.error("Format jam pengingat harus HH:MM (00:00 sampai 23:59).")
             else:
                 db.add_reminder(u["id"], rcat, rtitle, rtime.strip(), ",".join(str(d) for d in rdays) or "0,1,2,3,4,5,6")
                 st.toast("Pengingat ditambahkan.", icon=":material/check:")

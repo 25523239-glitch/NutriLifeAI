@@ -19,6 +19,7 @@ if not ui.require_profile():
 
 u = ui.user()
 today_d = ui.user_today()
+prefs = ui.preferences()
 
 c1, c2, c3 = st.columns([2, 1.2, 1.2])
 mode = c1.selectbox("Periode laporan", ["Harian (hari ini)", "Mingguan (7 hari)", "Bulanan (30 hari)", "Rentang kustom"], index=1)
@@ -46,13 +47,21 @@ def _fmt(v, unit=""):
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Rata-rata Kalori (Est.)", _fmt(s["avg_calories_est"], "kkal"), f"Target {t['calories']} kkal", delta_color="off")
 m2.metric("Rata-rata Protein (Est.)", _fmt(s["avg_protein_g_est"], "g"), f"Target {t['protein_g']} g", delta_color="off")
-m3.metric("Rata-rata Air (Aktual)", _fmt(s["avg_water_ml_actual"], "ml"), f"Target {t['water_ml']} ml", delta_color="off")
+m3.metric(
+    "Rata-rata Air (Aktual)",
+    ui.fmt_water(s["avg_water_ml_actual"], prefs) if s["avg_water_ml_actual"] is not None else "Tidak tersedia",
+    f"Target {ui.fmt_water(t['water_ml'], prefs)}",
+    delta_color="off",
+)
 m4.metric("Rata-rata Tidur (Aktual)", _fmt(s["avg_sleep_hours_actual"], "jam"), f"Target {t['sleep_hours']:g} jam", delta_color="off")
 
 m5, m6, m7, m8 = st.columns(4)
 m5.metric("Hari Tercatat Makan", f"{s['food_days_logged']} / {rep['meta']['span_days']}")
 m6.metric("Total Olahraga (Aktual)", _fmt(s["total_activity_minutes_actual"], "menit"))
-m7.metric("Perubahan Berat (Aktual)", _fmt(s["weight_delta_kg"], "kg"))
+m7.metric(
+    "Perubahan Berat (Aktual)",
+    ui.fmt_weight_delta(s["weight_delta_kg"], prefs) if s["weight_delta_kg"] is not None else "Tidak tersedia",
+)
 m8.metric("Rata-rata Natrium (Est.)", _fmt(s["avg_sodium_mg_est"], "mg"), f"Batas {t['sodium_max_mg']} mg", delta_color="off")
 
 st.subheader("Tabel Harian (Sel Kosong = Data Tidak Tersedia)")

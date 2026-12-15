@@ -2,7 +2,7 @@
 
 **Tanggal Penyelesaian:** 2026-12-15  
 **Branch Pengembangan:** `feat/production-upgrade` (baseline aman pada tag `baseline-v1` / commit `13f619a`)  
-**Status Release Readiness:** **Technical Release Candidate (v2.0.0-rc1) — Membutuhkan Validasi Ahli Medis/Gizi, Review Hukum UU PDP, Pelatihan Dataset CNN Berlisensi, serta Uji Visual Staging/Docker Sebelum Rilis Publik Luas.**
+**Status Release Readiness:** **Technical Release Candidate (v2.0.0-rc2 — Diverifikasi Audit Independen) — Membutuhkan Validasi Ahli Medis/Gizi, Review Hukum UU PDP, Pelatihan Dataset CNN Berlisensi, serta Uji Visual Staging/Docker Sebelum Rilis Publik Luas.** Lihat juga [INDEPENDENT_FINAL_AUDIT.md](INDEPENDENT_FINAL_AUDIT.md).
 
 ---
 
@@ -11,9 +11,9 @@
 - 11 halaman Streamlit dasar, 43 makanan di `foods.csv` (README sempat keliru menyebut 45), 11 modul inti, dan 27 baseline tests (`pytest` langsung gagal tanpa `python -m pytest`).
 - Terdapat bug logika kritis: tujuan ganda `turun_bb + otot` menerapkan defisit ekstrem `-750 kkal`, tidak ada proteksi usia <18 tahun atau kehamilan/menyusui, energi makro tidak selaras dengan target kalori pada berat besar, `db.latest_weight()` tidak dipakai, meal planner statis meleset 30-50% dari target energi tanpa cek keamanan kombinasi, pencatatan planner rentan duplikasi, grafik tracker mengubah data kosong menjadi `0`, belum ada 2FA/reset sandi/migrasi berversi/backup/RBAC admin, serta belum ada modul asisten AI, barcode/OCR, resep, daftar belanja, budget planner, pengingat, wearable, maupun laporan PDF.
 
-## 2. Ringkasan Kondisi Setelah Pengembangan (`v2.0.0-rc1`)
+## 2. Ringkasan Kondisi Setelah Pengembangan & Audit Independen (`v2.0.0-rc2`)
 
-- **21 halaman Streamlit terintegrasi** dengan Design System Emerald/Teal (**Light & Dark Mode terverifikasi WCAG AA 5,47:1 hingga 17,13:1**), **239 makanan Indonesia & pangan sehari-hari tervalidasi** lintas **14 kategori**, **27 tabel SQLite bermigrasi berversi** (+ skema referensi PostgreSQL), optimasi meal planner berbasis **MILP (SciPy HiGHS)** dengan deviasi energi **2,0-2,1%** dalam < 1 detik, **Nutrition Safety Engine terpusat (4 status jujur)**, **Hybrid Recommender**, seluruh fitur lanjutan nyata tanpa placeholder palsu, **61 automated tests lulus (0 gagal, 0 peringatan)**, dan **code coverage aktual 88,7%** pada business logic inti.
+- **21 halaman Streamlit terintegrasi** dengan Design System Emerald/Teal (**Light & Dark Mode terverifikasi WCAG AA 5,47:1 hingga 17,13:1 termasuk widget native Streamlit**), **239 makanan Indonesia & pangan sehari-hari tervalidasi** lintas **14 kategori**, **27 tabel SQLite bermigrasi berversi** (+ skema referensi PostgreSQL), optimasi meal planner berbasis **MILP (SciPy HiGHS)** dengan deviasi energi **2,0-2,1%** dalam < 1 detik, **Nutrition Safety Engine terpusat (4 status jujur)**, **Hybrid Recommender**, seluruh fitur lanjutan nyata tanpa placeholder palsu, **69 automated tests lulus (0 gagal, 0 peringatan)**, **60/60 interactive E2E checks lulus**, dan **code coverage aktual 89,0%** pada business logic inti.
 
 ## 3. Seluruh Fitur yang Diperbaiki
 
@@ -88,15 +88,15 @@ TKPI Kemenkes RI, USDA FoodData Central, Label Kemasan Resmi Indonesia, komputas
 
 ## 14. Hasil Automated Testing
 
-- **Passed:** 61 / 61 (100% dari test yang dijalankan)
+- **Passed:** 69 / 69 pytest + 60 / 60 interactive E2E view audit + 10 / 10 CLI/training checks (100% dari test yang dapat dijalankan)
 - **Failed:** 0
 - **Skipped:** 0
 - **Blocked (Eksternal):** 3 (Training TF pada Python 3.14, Chrome MCP remote debugging dialog timeout, Docker Desktop engine tidak berjalan di host)
-- Detail lengkap pada [TEST_REPORT.md](TEST_REPORT.md).
+- Detail lengkap pada [TEST_REPORT.md](TEST_REPORT.md) dan [INDEPENDENT_FINAL_AUDIT.md](INDEPENDENT_FINAL_AUDIT.md).
 
 ## 15. Test Coverage
 
-**88,7%** rata-rata pada seluruh business logic inti `nutrilife/` (2.798 / 3.155 executable statements), dengan modul klinis/keselamatan 94-100% (`fitness.py` 100%, `grocery.py` 98,6%, `health.py` 96,1%, `migrations.py` 95,8%, `reports.py` 95,3%, `planner.py` 94,4%, `rules.py` 94,1%, `recommender.py` 92,4%).
+**89,0%** rata-rata pada seluruh business logic inti `nutrilife/` (2.840 / 3.192 executable statements), dengan modul klinis/keselamatan 94-100% (`fitness.py` 100%, `grocery.py` 98,6%, `health.py` 96,2%, `migrations.py` 95,8%, `reports.py` 95,3%, `planner.py` 94,4%, `rules.py` 94,1%, `recommender.py` 92,4%).
 
 ## 16. Hasil Security Audit
 

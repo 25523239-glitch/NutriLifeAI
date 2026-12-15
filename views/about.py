@@ -7,7 +7,7 @@ import streamlit as st
 
 from nutrilife import db, design_system, ui
 from nutrilife.classifier import MODELS_DIR, load_metrics, load_model_metadata
-from nutrilife.config import APP_NAME, APP_VERSION, DATA_NOTE, DISCLAIMER
+from nutrilife.config import APP_NAME, APP_VERSION, BASE_DIR, DATA_NOTE, DISCLAIMER
 from nutrilife.foods import load_foods
 
 design_system.render_page_header(
@@ -64,6 +64,17 @@ st.markdown(
     "- **Minimisasi Data & Transparansi:** Data kesehatan sensitif tidak dikirim ke analytics pihak ketiga dan diredaksi otomatis dari log aplikasi.\n"
     "- **Hak Subjek Data (acuan prinsip UU PDP Indonesia):** Anda dapat meninjau persetujuan, mengunduh seluruh data JSON, atau menghapus akun permanen kapan saja."
 )
+
+st.subheader("Dokumen Kebijakan Privasi, Ketentuan Layanan & Disclaimer Medis")
+for label, fname in (
+    ("Kebijakan Privasi (PRIVACY_POLICY.md)", "PRIVACY_POLICY.md"),
+    ("Ketentuan Layanan (TERMS_OF_SERVICE.md)", "TERMS_OF_SERVICE.md"),
+    ("Disclaimer Medis Lengkap (MEDICAL_DISCLAIMER.md)", "MEDICAL_DISCLAIMER.md"),
+):
+    doc_path = BASE_DIR / fname
+    if doc_path.exists():
+        with st.expander(label, expanded=False):
+            st.markdown(doc_path.read_text(encoding="utf-8"))
 
 if "user" in st.session_state:
     u = ui.user()

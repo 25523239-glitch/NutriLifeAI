@@ -8,9 +8,10 @@ Aturan kejujuran & keselamatan:
 """
 from __future__ import annotations
 
+import math
 from typing import Any
 
-from .foods import NUTRIENTS, get_food, load_foods
+from .foods import get_food
 from .recommender import _effective_price, _safe_for_user
 from .rules import evaluate
 
@@ -281,6 +282,7 @@ def build_custom_recipe(
     user_id: int | None = None,
     prep_minutes: int = 20,
     equipment: str = "kompor",
+    strict_allergen: bool = True,
 ) -> dict[str, Any]:
     """Bangun resep kustom pengguna: gizi per porsi dihitung murni dari database bahan."""
     servings = max(1, int(servings))
@@ -297,10 +299,11 @@ def build_custom_recipe(
             "portion_mult": round(float(total_mult), 2),
             "grams": round(float(f["portion_g"]) * float(total_mult), 1),
         })
-        if f.get("price_idr"):
-            costs.append(int(round(f["price_idr"] * float(total_mult))))
+        p = f.get("price_idr")
+        if p is not None and not (isinstance(p, float) and math.isnan(p)):
+            costs.append(int(round(float(p) * float(total_mult))))
 
-    ev = evaluate(parts_per_serving, profile, targets, "makan_siang")
+    ev = evaluate(parts_per_serving, profile, targets, "makan_siang", strict_allergen=strict_allergen)
     return {
         "name": name.strip(),
         "servings": servings,

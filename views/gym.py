@@ -22,6 +22,10 @@ if not ui.require_profile():
 u = ui.user()
 p = ui.profile()
 tg = ui.targets(p)
+prefs = ui.preferences()
+strict = bool(prefs.get("strict_allergen_mode", True))
+feedback = db.get_food_feedback(u["id"])
+favs = db.get_favorites(u["id"])
 today_d = ui.user_today()
 today_iso = iso(today_d)
 w = tg["weight_used_kg"]
@@ -41,7 +45,7 @@ c = st.columns(4)
 c[0].metric("Target Kalori Harian (TDEE)", f"{tg['calories']} kkal", f"Sudah mencakup aktivitas '{p['activity']}'", delta_color="off")
 c[1].metric("Estimasi Burn Tercatat", f"{energy_acc['gross_logged_kcal']} kkal", f"Tambahan di atas TDEE: +{energy_acc['incremental_above_tdee_kcal']} kkal", delta_color="off")
 c[2].metric("Target Protein", f"{tg['protein_g']} g", f"{tg['protein_g'] / max(w, 1):.1f} g/kg BB", delta_color="off")
-c[3].metric("Target Hidrasi", f"{tg['water_ml']} ml", f"Pra-latihan: {guide['hydration_pre_ml']}", delta_color="off")
+c[3].metric("Target Hidrasi", ui.fmt_water(tg["water_ml"], prefs), f"Pra-latihan: {guide['hydration_pre_ml']}", delta_color="off")
 st.caption(energy_acc["explanation"])
 
 tab_plan, tab_cardio, tab_strength, tab_nutr = st.tabs([
@@ -133,11 +137,11 @@ with tab_nutr:
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**Rekomendasi Makanan Pra-Latihan**")
-        for r in recommender.recommend(p, tg, meal=None, top_n=4, user_id=u["id"], context="pre_workout"):
+        for r in recommender.recommend(p, tg, meal=None, top_n=4, user_id=u["id"], strict_allergen=strict, context="pre_workout", feedback=feedback, favorites=favs):
             f = r["food"]
             st.markdown(f"- **{f['name']}** ({f['calories']:.0f} kkal, karbo {f['carbs']:g} g, lemak {f['fat']:g} g)")
     with c2:
         st.markdown("**Rekomendasi Makanan Pasca-Latihan**")
-        for r in recommender.recommend(p, tg, meal=None, top_n=4, user_id=u["id"], context="post_workout"):
+        for r in recommender.recommend(p, tg, meal=None, top_n=4, user_id=u["id"], strict_allergen=strict, context="post_workout", feedback=feedback, favorites=favs):
             f = r["food"]
             st.markdown(f"- **{f['name']}** (protein {f['protein']:g} g, {f['calories']:.0f} kkal)")

@@ -1,6 +1,8 @@
 """Entry point utama NutriLife AI: autentikasi aman, manajemen sesi, tema Light/Dark, dan navigasi."""
 from __future__ import annotations
 
+import base64
+
 import streamlit as st
 
 from nutrilife import auth, db, design_system, reminders, ui
@@ -201,6 +203,12 @@ if cur_user.get("role") == "admin":
 nav = st.navigation(pages)
 
 with st.sidebar:
+    prof_sb = db.get_profile(cur_user["id"]) if db.has_profile(cur_user["id"]) else {}
+    if prof_sb.get("photo_b64"):
+        try:
+            st.image(base64.b64decode(prof_sb["photo_b64"]), width=64)
+        except Exception:
+            pass
     st.markdown(f"**{cur_user['display_name']}**")
     role_badge = " (Admin)" if cur_user.get("role") == "admin" else ""
     st.caption(f"@{cur_user['username']}{role_badge}  |  v{APP_VERSION}")

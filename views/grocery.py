@@ -98,6 +98,30 @@ for it in filtered:
         db.delete_grocery_item(u["id"], it["id"])
         st.rerun()
 
+if filtered:
+    with st.expander("Edit kuantitas atau estimasi harga item"):
+        edit_id = st.selectbox(
+            "Pilih item untuk diubah",
+            [it["id"] for it in filtered],
+            format_func=lambda i: next(f"{x['item_name']} ({x['quantity']:g} {x['unit']})" for x in filtered if x["id"] == i),
+            key="gr_edit_sel",
+        )
+        cur_it = next(x for x in filtered if x["id"] == edit_id)
+        with st.form("edit_gr_item"):
+            e1, e2 = st.columns(2)
+            eqty = e1.number_input("Kuantitas baru", 0.1, 10000.0, float(cur_it["quantity"]), step=0.5)
+            eprice = e2.number_input(
+                "Estimasi harga baru (Rp)",
+                0,
+                5000000,
+                int(cur_it["estimated_price_idr"] or 0),
+                step=1000,
+            )
+            if st.form_submit_button("Simpan Perubahan Item", type="primary", icon=":material/save:"):
+                db.update_grocery_item(u["id"], edit_id, quantity=eqty, estimated_price_idr=int(eprice))
+                st.toast("Item belanja diperbarui.", icon=":material/check:")
+                st.rerun()
+
 with st.expander("Tambah item belanja manual"):
     with st.form("add_gr_item", clear_on_submit=True):
         a1, a2, a3, a4 = st.columns([2.2, 1.3, 1, 1])

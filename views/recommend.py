@@ -134,5 +134,5 @@ with tab_alt:
         f, n = a["food"], a["assessment"]["nutrients"]
         st.markdown(
             f"- **{f['name']}** ({f['portion_desc']}): {n['calories']:.0f} kkal, P {n['protein']:.1f} g, "
-            f"Na {n['sodium_mg']:.0f} mg, Gula {n['sugar']:.1f} g — _{'; '.join(a.get('reasons') or [])}_"
+            f"Na {n['sodium_mg']:.0f} mg, Gula {n['sugar']:.1f} g | _{'; '.join(a.get('reasons') or [])}_"
         )

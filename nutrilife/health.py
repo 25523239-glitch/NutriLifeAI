@@ -349,12 +349,25 @@ def daily_targets(
         if maintenance + adjust < floor:
             notes.append(f"Kalori dibatasi minimal {int(floor)} kkal/hari demi keamanan metabolisme.")
 
+    # Berat acuan klinis untuk kebutuhan protein & cairan pada obesitas berat (IMT > 30):
+    # Menggunakan Adjusted Body Weight (IBW_atas + 0.25 * kelebihan) sesuai praktik dietetika klinis
+    # agar target protein tidak melonjak ekstrem pada berat badan tinggi.
+    protein_weight_kg = weight_kg
+    if age >= 18 and cur_bmi > 30.0:
+        h_m = height_cm / 100.0
+        upper_norm_w = 25.0 * h_m * h_m
+        protein_weight_kg = round(upper_norm_w + 0.25 * (weight_kg - upper_norm_w), 1)
+        notes.append(
+            f"IMT > 30 terdeteksi: perhitungan protein dan cairan memakai berat badan terkoreksi "
+            f"({protein_weight_kg:g} kg) agar tetap aman secara klinis."
+        )
+
     # Alokasi makronutrien konsisten dengan target kalori (P*4 + C*4 + F*9 ~= calories)
     if safety_mode == "pediatric_education":
         protein_g = max(0.95 * weight_kg, 0.15 * calories / 4.0)
     elif "ginjal_kronis" in conditions:
-        protein_g = 0.8 * weight_kg
-        notes.append("Protein dibatasi konservatif (~0,8 g/kg) karena penyakit ginjal kronis; ikuti dosis dokter.")
+        protein_g = 0.8 * protein_weight_kg
+        notes.append("Protein dibatasi konservatif (~0,8 g/kg BB acuan) karena penyakit ginjal kronis; ikuti dosis dokter.")
     else:
         protein_per_kg = 0.9
         if "bugar" in goals or "jaga_kesehatan" in goals:
@@ -366,7 +379,7 @@ def daily_targets(
         if "otot" in goals:
             protein_per_kg = max(protein_per_kg, 1.8)
         # Batasi protein agar tidak melebihi 35% total energi (AMDR)
-        protein_g = min(protein_per_kg * weight_kg, 0.35 * calories / 4.0)
+        protein_g = min(protein_per_kg * protein_weight_kg, 0.35 * calories / 4.0)
 
     protein_kcal = protein_g * 4.0
     # Lemak dalam rentang AMDR 20-35% kalori (default 27%)
@@ -397,7 +410,7 @@ def daily_targets(
     sodium_max = 1500 if ("hipertensi" in conditions or "ginjal_kronis" in conditions or "penyakit_jantung" in conditions) else 2000
 
     gym_bonus = 500 if int(profile.get("gym_days") or 0) > 0 else 0
-    water = round((35.0 * weight_kg + gym_bonus) / 100.0) * 100
+    water = round((35.0 * protein_weight_kg + gym_bonus) / 100.0) * 100
     water = max(1200, min(int(water), 5000))
 
     if weight_src != "profil":

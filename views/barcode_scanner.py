@@ -155,7 +155,8 @@ with tab_ocr:
                     st.error(e)
             else:
                 db.upsert_food_item(rec, owner_user_id=u["id"])
-                ev = rules.evaluate([(rec, 1.0)], prof, tg, p_meal)
+                strict = bool(ui.preferences().get("strict_allergen_mode", True))
+                ev = rules.evaluate([(rec, 1.0)], prof, tg, p_meal, strict_allergen=strict)
                 ui.assessment_box(ev)
                 if log_now:
                     db.add_food_log(u["id"], iso(ui.user_today()), p_meal, rec, 1.0, "label_ocr")
