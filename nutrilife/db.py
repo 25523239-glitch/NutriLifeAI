@@ -5,7 +5,7 @@ import json
 import math
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +21,7 @@ _LOGGER = get_logger("nutrilife.db")
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 @contextmanager
@@ -449,14 +449,32 @@ def delete_user(user_id: int, *, require_password: str | None = None) -> None:
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
+_EXPORT_TABLE_QUERIES: tuple[tuple[str, str], ...] = (
+    ("food_logs", "SELECT * FROM food_logs WHERE user_id = ?"),
+    ("daily_metrics", "SELECT * FROM daily_metrics WHERE user_id = ?"),
+    ("activity_logs", "SELECT * FROM activity_logs WHERE user_id = ?"),
+    ("workout_logs", "SELECT * FROM workout_logs WHERE user_id = ?"),
+    ("planner_items", "SELECT * FROM planner_items WHERE user_id = ?"),
+    ("health_measurements", "SELECT * FROM health_measurements WHERE user_id = ?"),
+    ("target_history", "SELECT * FROM target_history WHERE user_id = ?"),
+    ("profile_history", "SELECT * FROM profile_history WHERE user_id = ?"),
+    ("recipes", "SELECT * FROM recipes WHERE user_id = ?"),
+    ("grocery_lists", "SELECT * FROM grocery_lists WHERE user_id = ?"),
+    ("grocery_items", "SELECT * FROM grocery_items WHERE user_id = ?"),
+    ("favorites", "SELECT * FROM favorites WHERE user_id = ?"),
+    ("food_feedback", "SELECT * FROM food_feedback WHERE user_id = ?"),
+    ("reminders", "SELECT * FROM reminders WHERE user_id = ?"),
+    ("wearable_connections", "SELECT * FROM wearable_connections WHERE user_id = ?"),
+    ("wearable_imports", "SELECT * FROM wearable_imports WHERE user_id = ?"),
+    ("consent_records", "SELECT * FROM consent_records WHERE user_id = ?"),
+    ("ai_conversations", "SELECT * FROM ai_conversations WHERE user_id = ?"),
+    ("ai_messages", "SELECT * FROM ai_messages WHERE user_id = ?"),
+    ("user_food_prices", "SELECT * FROM user_food_prices WHERE user_id = ?"),
+    ("search_history", "SELECT * FROM search_history WHERE user_id = ?"),
+)
+
+
 def export_user_data(user_id: int) -> dict:
-    tables = (
-        "food_logs", "daily_metrics", "activity_logs", "workout_logs", "planner_items",
-        "health_measurements", "target_history", "profile_history", "recipes",
-        "grocery_lists", "grocery_items", "favorites", "food_feedback", "reminders",
-        "wearable_connections", "wearable_imports", "consent_records",
-        "ai_conversations", "ai_messages", "user_food_prices", "search_history",
-    )
     with connect() as conn:
         user = conn.execute(
             "SELECT username, display_name, email, role, totp_enabled, consent_at, created_at, last_login_at "
@@ -469,8 +487,8 @@ def export_user_data(user_id: int) -> dict:
             "preferences": get_preferences(user_id),
             "profile": get_profile(user_id),
         }
-        for table in tables:
-            rows = conn.execute(f"SELECT * FROM {table} WHERE user_id = ?", (user_id,)).fetchall()
+        for table, query in _EXPORT_TABLE_QUERIES:
+            rows = conn.execute(query, (user_id,)).fetchall()
             data[table] = [dict(r) for r in rows]
         custom = conn.execute("SELECT * FROM food_items WHERE owner_user_id = ?", (user_id,)).fetchall()
         data["custom_foods"] = [dict(r) for r in custom]
@@ -640,18 +658,39 @@ def get_target_history(user_id: int, limit: int = 60) -> list[dict]:
 
 # ------------------------------------------------------------- pengukuran kesehatan
 def add_health_measurement(user_id: int, log_date: str, **fields) -> int:
-    allowed = {
+    allowed = (
         "weight_kg", "height_cm", "systolic", "diastolic", "glucose", "glucose_context",
         "cholesterol_total", "hdl", "ldl", "triglycerides", "heart_rate", "waist_cm", "notes",
-    }
-    clean = {k: v for k, v in fields.items() if k in allowed and v is not None}
+    )
+    clean = {k: fields[k] for k in allowed if k in fields and fields[k] is not None}
     if not clean:
         raise ValidationError("Isi minimal satu pengukuran kesehatan.")
-    cols = ["user_id", "log_date", "measured_at", *clean.keys()]
-    vals = [user_id, log_date, _now().isoformat(), *clean.values()]
-    marks = ", ".join("?" for _ in vals)
     with connect() as conn:
-        cur = conn.execute(f"INSERT INTO health_measurements ({', '.join(cols)}) VALUES ({marks})", vals)
+        cur = conn.execute(
+            "INSERT INTO health_measurements ("
+            "user_id, log_date, measured_at, weight_kg, height_cm, systolic, diastolic, "
+            "glucose, glucose_context, cholesterol_total, hdl, ldl, triglycerides, "
+            "heart_rate, waist_cm, notes"
+            ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                user_id,
+                log_date,
+                _now().isoformat(),
+                clean.get("weight_kg"),
+                clean.get("height_cm"),
+                clean.get("systolic"),
+                clean.get("diastolic"),
+                clean.get("glucose"),
+                clean.get("glucose_context"),
+                clean.get("cholesterol_total"),
+                clean.get("hdl"),
+                clean.get("ldl"),
+                clean.get("triglycerides"),
+                clean.get("heart_rate"),
+                clean.get("waist_cm"),
+                clean.get("notes"),
+            ),
+        )
         return int(cur.lastrowid)
 
 
@@ -926,24 +965,34 @@ def delete_food_log(user_id: int, log_id: int) -> None:
 
 # ------------------------------------------------------------ metrik harian
 def upsert_daily(user_id: int, log_date: str, **fields) -> None:
-    allowed = {"water_ml", "sleep_hours", "weight_kg", "steps", "mood", "energy_level", "habits_json", "notes"}
-    clean = {}
-    for k, v in fields.items():
-        if k in allowed:
-            if k == "habits_json" and isinstance(v, dict):
-                clean[k] = json.dumps(v, ensure_ascii=False)
-            else:
-                clean[k] = v
+    allowed = ("water_ml", "sleep_hours", "weight_kg", "steps", "mood", "energy_level", "habits_json", "notes")
+    clean: dict[str, Any] = {}
+    for k in allowed:
+        if k in fields:
+            v = fields[k]
+            clean[k] = json.dumps(v, ensure_ascii=False) if (k == "habits_json" and isinstance(v, dict)) else v
     if not clean:
         return
-    cols = ", ".join(clean)
-    marks = ", ".join("?" for _ in clean)
-    updates = ", ".join(f"{k} = excluded.{k}" for k in clean)
     with connect() as conn:
         conn.execute(
-            f"INSERT INTO daily_metrics (user_id, log_date, {cols}) VALUES (?, ?, {marks}) "
-            f"ON CONFLICT(user_id, log_date) DO UPDATE SET {updates}",
-            (user_id, log_date, *clean.values()),
+            "INSERT INTO daily_metrics ("
+            "user_id, log_date, water_ml, sleep_hours, weight_kg, steps, mood, energy_level, habits_json, notes"
+            ") VALUES (?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(user_id, log_date) DO UPDATE SET "
+            "water_ml = CASE WHEN ? THEN excluded.water_ml ELSE daily_metrics.water_ml END, "
+            "sleep_hours = CASE WHEN ? THEN excluded.sleep_hours ELSE daily_metrics.sleep_hours END, "
+            "weight_kg = CASE WHEN ? THEN excluded.weight_kg ELSE daily_metrics.weight_kg END, "
+            "steps = CASE WHEN ? THEN excluded.steps ELSE daily_metrics.steps END, "
+            "mood = CASE WHEN ? THEN excluded.mood ELSE daily_metrics.mood END, "
+            "energy_level = CASE WHEN ? THEN excluded.energy_level ELSE daily_metrics.energy_level END, "
+            "habits_json = CASE WHEN ? THEN excluded.habits_json ELSE daily_metrics.habits_json END, "
+            "notes = CASE WHEN ? THEN excluded.notes ELSE daily_metrics.notes END",
+            (
+                user_id,
+                log_date,
+                *(clean.get(k) for k in allowed),
+                *(1 if k in clean else 0 for k in allowed),
+            ),
         )
 
 
@@ -1120,24 +1169,29 @@ def update_plan_item(
     locked: bool | None = None,
     estimated_cost_idr: int | None = None,
 ) -> None:
-    fields: dict[str, Any] = {}
-    if title is not None:
-        fields["title"] = title
-    if detail is not None:
-        fields["detail"] = detail
-    if ref is not None:
-        fields["ref"] = ref
-    if plan_time is not None:
-        fields["plan_time"] = plan_time
-    if locked is not None:
-        fields["locked"] = 1 if locked else 0
-    if estimated_cost_idr is not None:
-        fields["estimated_cost_idr"] = int(estimated_cost_idr)
-    if not fields:
+    if all(v is None for v in (title, detail, ref, plan_time, locked, estimated_cost_idr)):
         return
-    sets = ", ".join(f"{k} = ?" for k in fields)
     with connect() as conn:
-        conn.execute(f"UPDATE planner_items SET {sets} WHERE id = ? AND user_id = ?", (*fields.values(), item_id, user_id))
+        conn.execute(
+            "UPDATE planner_items SET "
+            "title = CASE WHEN ? THEN ? ELSE title END, "
+            "detail = CASE WHEN ? THEN ? ELSE detail END, "
+            "ref = CASE WHEN ? THEN ? ELSE ref END, "
+            "plan_time = CASE WHEN ? THEN ? ELSE plan_time END, "
+            "locked = CASE WHEN ? THEN ? ELSE locked END, "
+            "estimated_cost_idr = CASE WHEN ? THEN ? ELSE estimated_cost_idr END "
+            "WHERE id = ? AND user_id = ?",
+            (
+                1 if title is not None else 0, title,
+                1 if detail is not None else 0, detail,
+                1 if ref is not None else 0, ref,
+                1 if plan_time is not None else 0, plan_time,
+                1 if locked is not None else 0, (1 if locked else 0) if locked is not None else None,
+                1 if estimated_cost_idr is not None else 0, int(estimated_cost_idr) if estimated_cost_idr is not None else None,
+                item_id,
+                user_id,
+            ),
+        )
 
 
 def set_plan_done(user_id: int, item_id: int, done: bool) -> None:
@@ -1383,18 +1437,23 @@ def add_grocery_item(
 
 
 def update_grocery_item(user_id: int, item_id: int, *, checked: bool | None = None, quantity: float | None = None, estimated_price_idr: int | None = None) -> None:
-    fields: dict[str, Any] = {}
-    if checked is not None:
-        fields["checked"] = 1 if checked else 0
-    if quantity is not None:
-        fields["quantity"] = float(quantity)
-    if estimated_price_idr is not None:
-        fields["estimated_price_idr"] = int(estimated_price_idr)
-    if not fields:
+    if checked is None and quantity is None and estimated_price_idr is None:
         return
-    sets = ", ".join(f"{k} = ?" for k in fields)
     with connect() as conn:
-        conn.execute(f"UPDATE grocery_items SET {sets} WHERE id = ? AND user_id = ?", (*fields.values(), item_id, user_id))
+        conn.execute(
+            "UPDATE grocery_items SET "
+            "checked = CASE WHEN ? THEN ? ELSE checked END, "
+            "quantity = CASE WHEN ? THEN ? ELSE quantity END, "
+            "estimated_price_idr = CASE WHEN ? THEN ? ELSE estimated_price_idr END "
+            "WHERE id = ? AND user_id = ?",
+            (
+                1 if checked is not None else 0, (1 if checked else 0) if checked is not None else None,
+                1 if quantity is not None else 0, float(quantity) if quantity is not None else None,
+                1 if estimated_price_idr is not None else 0, int(estimated_price_idr) if estimated_price_idr is not None else None,
+                item_id,
+                user_id,
+            ),
+        )
 
 
 def delete_grocery_item(user_id: int, item_id: int) -> None:
@@ -1425,13 +1484,31 @@ def get_reminders(user_id: int) -> list[dict]:
 
 
 def update_reminder(user_id: int, reminder_id: int, **fields) -> None:
-    allowed = {"title", "schedule_time", "days_of_week", "enabled", "snoozed_until", "last_done_date"}
-    clean = {k: v for k, v in fields.items() if k in allowed}
+    allowed = ("title", "schedule_time", "days_of_week", "enabled", "snoozed_until", "last_done_date")
+    clean = {k: fields[k] for k in allowed if k in fields}
     if not clean:
         return
-    sets = ", ".join(f"{k} = ?" for k in clean)
     with connect() as conn:
-        conn.execute(f"UPDATE reminders SET {sets} WHERE id = ? AND user_id = ?", (*clean.values(), reminder_id, user_id))
+        conn.execute(
+            "UPDATE reminders SET "
+            "title = CASE WHEN ? THEN ? ELSE title END, "
+            "schedule_time = CASE WHEN ? THEN ? ELSE schedule_time END, "
+            "days_of_week = CASE WHEN ? THEN ? ELSE days_of_week END, "
+            "enabled = CASE WHEN ? THEN ? ELSE enabled END, "
+            "snoozed_until = CASE WHEN ? THEN ? ELSE snoozed_until END, "
+            "last_done_date = CASE WHEN ? THEN ? ELSE last_done_date END "
+            "WHERE id = ? AND user_id = ?",
+            (
+                1 if "title" in clean else 0, clean.get("title"),
+                1 if "schedule_time" in clean else 0, clean.get("schedule_time"),
+                1 if "days_of_week" in clean else 0, clean.get("days_of_week"),
+                1 if "enabled" in clean else 0, clean.get("enabled"),
+                1 if "snoozed_until" in clean else 0, clean.get("snoozed_until"),
+                1 if "last_done_date" in clean else 0, clean.get("last_done_date"),
+                reminder_id,
+                user_id,
+            ),
+        )
 
 
 def log_reminder_trigger(user_id: int, reminder_id: int, trigger_key: str, status: str) -> bool:

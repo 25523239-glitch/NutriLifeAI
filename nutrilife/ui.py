@@ -1,6 +1,8 @@
 """Komponen UI bersama & sumber kebenaran sesi untuk halaman Streamlit NutriLife AI."""
 from __future__ import annotations
 
+import logging
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -8,11 +10,13 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from . import db, design_system, recommender, rules  # noqa: E402
+from . import db, design_system, logging_util, recommender, rules  # noqa: E402
 from .config import MEALS  # noqa: E402
 from .foods import NUTRIENT_LABELS, NUTRIENTS, OPTIONAL_NUTRIENTS, allergen_labels, per_100g  # noqa: E402
 from .health import daily_targets  # noqa: E402
 from .timeutil import iso, today  # noqa: E402
+
+_LOGGER = logging_util.get_logger("nutrilife.ui")
 
 PRIMARY = "#047857"
 LEVEL_ICON = {
@@ -103,8 +107,8 @@ def targets(prof: dict | None = None) -> dict:
     if db.has_profile(uid):
         try:
             db.save_target_snapshot(uid, iso(user_today()), tg, weight_used_kg=tg.get("weight_used_kg"))
-        except Exception:
-            pass
+        except Exception as exc:
+            logging_util.log_event(_LOGGER, logging.DEBUG, "Could not persist target snapshot", error=type(exc).__name__)
     return tg
 
 
@@ -113,7 +117,7 @@ def today_consumed(log_date: str | None = None) -> dict[str, float]:
     day = log_date or iso(user_today())
     logs = db.get_food_logs(uid, day, day)
     return {
-        k: round(sum(float(l.get(k) or 0.0) for l in logs), 1)
+        k: round(sum(float(entry.get(k) or 0.0) for entry in logs), 1)
         for k in ("calories", "protein", "carbs", "fat", "sodium_mg", "sugar", "sat_fat", "fiber")
     }
 
@@ -208,7 +212,7 @@ def nutrient_chart(nutrients: dict, tg: dict) -> None:
     pct = [100.0 * r[1] / r[2] if r[2] else 0.0 for r in refs]
     colors = [
         (tk["danger_fg"] if (r[3] and p > 50) else tk["warn_fg"] if (r[3] and p > 30) else tk["chart_primary"])
-        for r, p in zip(refs, pct)
+        for r, p in zip(refs, pct, strict=True)
     ]
     fig, ax = plt.subplots(figsize=(6, 3.4))
     fig.patch.set_facecolor(tk["surface"])

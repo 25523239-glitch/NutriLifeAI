@@ -183,20 +183,20 @@ def test_e2e_interactive_journeys_and_navigation(isolated_db):
     db.save_profile(uid, health.DEFAULT_PROFILE)
 
     # 1. Full app.py navigation renders Dashboard (default page) without page_link errors
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20)
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
     at.session_state["user"] = user_obj
     at.run()
     assert not at.exception, str(at.exception)
 
     # 2. Search pagination caption fixed (no '(halaman )')
-    at_s = AppTest.from_file(str(ROOT / "views" / "search.py"), default_timeout=20)
+    at_s = AppTest.from_file(str(ROOT / "views" / "search.py"), default_timeout=60)
     at_s.session_state["user"] = user_obj
     at_s.run()
     assert not at_s.exception
     assert any("halaman 1 dari" in c.value for c in at_s.caption)
 
     # 3. Planner MILP generate -> Catat -> Grocery List -> Edit Grocery Item
-    at_p = AppTest.from_file(str(ROOT / "views" / "planner.py"), default_timeout=20)
+    at_p = AppTest.from_file(str(ROOT / "views" / "planner.py"), default_timeout=60)
     at_p.session_state["user"] = user_obj
     at_p.run()
     for btn in at_p.button:

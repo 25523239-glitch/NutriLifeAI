@@ -4,7 +4,7 @@ from __future__ import annotations
 import concurrent.futures
 import io
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime
 
 import pytest
 from PIL import Image
@@ -68,7 +68,7 @@ def test_auth_scrypt_and_legacy_pbkdf2_compat_and_rehash(tmp_db):
     assert not auth.verify_password("Salah123", legacy_hash, legacy_salt)
     assert auth.needs_rehash(legacy_hash)
 
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     with db.connect() as conn:
         conn.execute(
             "INSERT INTO users (username, display_name, password_hash, salt, hash_algo, consent_at, created_at) "

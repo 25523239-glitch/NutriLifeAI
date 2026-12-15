@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import math
 from difflib import SequenceMatcher
 from functools import lru_cache
@@ -13,6 +14,9 @@ from typing import Any
 import pandas as pd
 
 from .config import DATA_DIR, FOOD_CATEGORIES
+from .logging_util import get_logger, log_event
+
+_LOGGER = get_logger("nutrilife.foods")
 
 NUTRIENTS = ["calories", "carbs", "protein", "fat", "sat_fat", "sugar", "sodium_mg", "fiber"]
 OPTIONAL_NUTRIENTS = ["trans_fat", "added_sugar", "cholesterol_mg", "calcium_mg", "iron_mg", "potassium_mg", "vitamin_c_mg"]
@@ -158,8 +162,8 @@ def load_foods(user_id: int | None = None, include_db: bool = True) -> pd.DataFr
                 for row in db.get_db_food_items(user_id=user_id):
                     norm = _normalize_row(row)
                     by_id[norm["id"]] = norm
-        except Exception:
-            pass
+        except Exception as exc:
+            log_event(_LOGGER, logging.DEBUG, "Skipping DB custom food overlay", error=type(exc).__name__)
     df = pd.DataFrame(list(by_id.values()))
     if df.empty:
         return df

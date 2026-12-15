@@ -20,7 +20,9 @@ RUN if [ "$WITH_ML" = "1" ]; then \
 
 COPY . .
 
-RUN useradd --create-home appuser \
+RUN sed -i 's/\r$//' scripts/start.sh \
+    && chmod +x scripts/start.sh \
+    && useradd --create-home appuser \
     && mkdir -p /data /data/backups \
     && chown -R appuser:appuser /data /app
 

@@ -1,7 +1,7 @@
 # TEST REPORT - NUTRILIFE AI v2.0
 
-**Tanggal Pengujian:** 2026-12-15  
-**Environment:** Windows 11 (`Windows-11-10.0.26300-SP0`), Python `3.14.0`, Pytest `9.2.0`, Streamlit `1.68.0`, SciPy `1.18.1`, Pandas `3.0.6`, fpdf2 `2.8.8`.
+**Tanggal Pengujian:** 2026-12-16  
+**Environment:** Windows 11 (`Windows-11-10.0.26300-SP0`), Python `3.11.9` (`.venv311` — identik dengan target CI `ubuntu-latest` / `python:3.11-slim`), Pytest `9.2.0`, pytest-cov `7.1.0`, Ruff `0.17.7`, Bandit `1.9.4`, Streamlit `1.68.0`, SciPy `1.17.1`, Pandas `3.1.2`, fpdf2 `2.8.8`.
 
 ---
 
@@ -18,34 +18,47 @@
 
 ## 2. Pengukuran Code Coverage Aktual (`nutrilife/` Business Logic)
 
-Diukur menggunakan instrumen eksekusi nyata (`trace` + `ast` pada `nutrilife/`) terhadap 37 unit/integration/security/property tests:
+Diukur langsung melalui `python -m pytest --cov=nutrilife --cov-report=term-missing -v` pada Python `3.11.9` (`.venv311`, 69 tests):
 
-| Modul | Executable Stmts | Executed | Coverage |
+| Modul | Stmts | Miss | Coverage |
 |---|---:|---:|---:|
-| `config.py` | 48 | 48 | **100.0%** |
-| `exceptions.py` | 0 | 0 | **100.0%** |
-| `fitness.py` | 68 | 68 | **100.0%** |
-| `grocery.py` | 72 | 71 | **98.6%** |
-| `logging_util.py` | 31 | 30 | **96.8%** |
-| `health.py` | 317 | 305 | **96.2%** |
-| `migrations.py` | 96 | 92 | **95.8%** |
-| `reports.py` | 150 | 143 | **95.3%** |
-| `planner.py` | 323 | 305 | **94.4%** |
-| `rules.py` | 205 | 193 | **94.1%** |
-| `recommender.py` | 172 | 159 | **92.4%** |
-| `foods.py` | 257 | 232 | **90.3%** |
-| `auth.py` | 126 | 113 | **89.7%** |
-| `reminders.py` | 54 | 48 | **88.9%** |
-| `wearables.py` | 111 | 97 | **87.4%** |
-| `db.py` | 641 | 559 | **87.2%** |
-| `recipes.py` | 78 | 67 | **85.9%** |
-| `timeutil.py` | 20 | 17 | **85.0%** |
-| `assistant.py` | 148 | 123 | **83.1%** |
-| `classifier.py` | 144 | 92 | **63.9%** (cabang inferensi TF tidak aktif pada Python 3.14) |
-| `barcode_ocr.py` | 131 | 78 | **59.5%** (cabang jaringan live OFF & pyzbar/tesseract opsional) |
-| **TOTAL CORE (`nutrilife/`)** | **3.192** | **2.840** | **89.0%** |
+| `nutrilife/__init__.py` | 0 | 0 | **100%** |
+| `nutrilife/config.py` | 52 | 0 | **100%** |
+| `nutrilife/exceptions.py` | 9 | 0 | **100%** |
+| `nutrilife/fitness.py` | 78 | 0 | **100%** |
+| `nutrilife/grocery.py` | 87 | 2 | **98%** |
+| `nutrilife/logging_util.py` | 42 | 1 | **98%** |
+| `nutrilife/health.py` | 345 | 10 | **97%** |
+| `nutrilife/recommender.py` | 184 | 6 | **97%** |
+| `nutrilife/timeutil.py` | 35 | 1 | **97%** |
+| `nutrilife/migrations.py` | 113 | 4 | **96%** |
+| `nutrilife/reports.py` | 179 | 8 | **96%** |
+| `nutrilife/rules.py` | 212 | 9 | **96%** |
+| `nutrilife/design_system.py` | 37 | 2 | **95%** |
+| `nutrilife/planner.py` | 342 | 19 | **94%** |
+| `nutrilife/db.py` | 734 | 51 | **93%** |
+| `nutrilife/foods.py` | 299 | 22 | **93%** |
+| `nutrilife/auth.py` | 157 | 16 | **90%** |
+| `nutrilife/reminders.py` | 68 | 8 | **88%** |
+| `nutrilife/ui.py` | 215 | 27 | **87%** |
+| `nutrilife/wearables.py` | 133 | 18 | **86%** |
+| `nutrilife/assistant.py` | 169 | 26 | **85%** |
+| `nutrilife/recipes.py` | 91 | 15 | **84%** |
+| `nutrilife/classifier.py` | 187 | 57 | **70%** (cabang inferensi TF tidak aktif tanpa artefak terlatih) |
+| `nutrilife/barcode_ocr.py` | 152 | 58 | **62%** (cabang jaringan live OFF & pyzbar/tesseract opsional) |
+| **TOTAL CORE (`nutrilife/`)** | **3.920** | **360** | **91%** |
 
-Target coverage >= 85% untuk business logic utama **TERPENUHI (89,0%)**, dengan modul klinis/keselamatan kritis di atas 94% (`health.py` 96,2%, `rules.py` 94,1%, `planner.py` 94,4%, `migrations.py` 95,8%, `reports.py` 95,3%).
+Target coverage >= 85% untuk business logic utama **TERPENUHI (91%)**, dengan modul klinis/keselamatan/DB kritis di atas 93% (`fitness.py` 100%, `health.py` 97%, `recommender.py` 97%, `rules.py` 96%, `migrations.py` 96%, `reports.py` 96%, `planner.py` 94%, `db.py` 93%, `foods.py` 93%).
+
+### 2.1 Verifikasi CI/CD (Sebelum vs Sesudah Perbaikan)
+
+| Tahap CI (`.github/workflows/ci.yml`) | Sebelum Perbaikan (`83f2ace`) | Sesudah Perbaikan |
+|---|---|---|
+| GitHub Actions runtime | `actions/checkout@v4`, `actions/setup-python@v5` (warning deprecation Node.js 20) | `actions/checkout@v6`, `actions/setup-python@v7` (Node.js 24, bebas warning) |
+| `python -m ruff check nutrilife views tests scripts train app.py` | **FAIL** (exit code 1: 19 error — S110, E741, B905, S311 + UP017) | **PASS** (`All checks passed!`, exit code 0, 0 aturan dinonaktifkan) |
+| `python -m bandit -r nutrilife views train app.py -ll -q` | **FAIL** (exit code 1: 6 Medium `B608` dynamic SQL di `nutrilife/db.py`) | **PASS** (exit code 0: 0 Medium, 0 High, 0 `#nosec` bypass) |
+| `python -m pytest --cov=nutrilife --cov-report=term-missing -v` | 69 passed (51s); timeout terdeteksi pada `views/planner.py` saat render 32x `swap_meal_options` | **PASS** (69 passed, 0 failed, **91%** coverage; `views/planner.py` dioptimasi cache per kategori) |
+| `docker build --build-arg WITH_ML=0 -t nutrilife-ci:test .` | **BLOCKED** lokal (Docker Desktop engine tidak aktif di host Windows) | `.dockerignore`, `.gitattributes` (LF `*.sh`), dan `Dockerfile` dikeraskan; siap diverifikasi di GitHub Actions Ubuntu runner |
 
 ---
 

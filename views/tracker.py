@@ -79,19 +79,19 @@ with tab_day:
 
     logs = db.get_food_logs(u["id"], d, d)
     if logs:
-        for l in logs:
+        for log in logs:
             c = st.columns([4.2, 1.8, 1.4, 0.8], vertical_alignment="center")
-            c[0].markdown(f"**{l['food_name']}** x{l['portion']:g}  \n{MEALS.get(l['meal'], l['meal'])} | sumber: {l.get('source', 'manual')}")
-            c[1].markdown(f"{l['calories']:.0f} kkal  \nP {l['protein']:.1f}g | K {l['carbs']:.1f}g | L {l['fat']:.1f}g")
-            new_p = c[2].number_input("Edit porsi", 0.25, 10.0, float(l["portion"]), 0.25, key=f"ed_p_{l['id']}", label_visibility="collapsed")
-            if abs(new_p - float(l["portion"])) > 1e-6:
-                db.update_food_log(u["id"], l["id"], portion=new_p)
+            c[0].markdown(f"**{log['food_name']}** x{log['portion']:g}  \n{MEALS.get(log['meal'], log['meal'])} | sumber: {log.get('source', 'manual')}")
+            c[1].markdown(f"{log['calories']:.0f} kkal  \nP {log['protein']:.1f}g | K {log['carbs']:.1f}g | L {log['fat']:.1f}g")
+            new_p = c[2].number_input("Edit porsi", 0.25, 10.0, float(log["portion"]), 0.25, key=f"ed_p_{log['id']}", label_visibility="collapsed")
+            if abs(new_p - float(log["portion"])) > 1e-6:
+                db.update_food_log(u["id"], log["id"], portion=new_p)
                 st.rerun()
-            if c[3].button("", key=f"del_food_{l['id']}", icon=":material/delete:", help="Hapus catatan"):
-                db.delete_food_log(u["id"], l["id"])
+            if c[3].button("", key=f"del_food_{log['id']}", icon=":material/delete:", help="Hapus catatan"):
+                db.delete_food_log(u["id"], log["id"])
                 st.rerun()
 
-        total = {k: sum(float(l.get(k) or 0) for l in logs) for k in ("calories", "protein", "carbs", "fat", "fiber")}
+        total = {k: sum(float(log.get(k) or 0) for log in logs) for k in ("calories", "protein", "carbs", "fat", "fiber")}
         st.markdown(
             f"**Total hari ini:** {total['calories']:.0f} / {day_tg['calories']} kkal | "
             f"Protein {total['protein']:.1f} / {day_tg['protein_g']} g | Karbo {total['carbs']:.1f} g | "
@@ -114,7 +114,7 @@ with tab_day:
             else f"Air belum dicatat (target {ui.fmt_water(day_tg['water_ml'], prefs)})"
         ),
     )
-    for col, ml in zip(cw[1:], (250, 500, -250)):
+    for col, ml in zip(cw[1:], (250, 500, -250), strict=True):
         if col.button(f"{ml:+d} ml", key=f"water_{ml}", width="stretch"):
             db.upsert_daily(u["id"], d, water_ml=max(0, w_display + ml))
             st.rerun()

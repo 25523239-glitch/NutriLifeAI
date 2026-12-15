@@ -168,7 +168,7 @@ def _build_safe_candidates(
         if n["calories"] < 40:
             return
         costs = [_effective_price(f, user_prices) for f, _ in parts]
-        est_cost = sum(int(round(c * m)) for c, (_, m) in zip(costs, parts) if c is not None) if all(c is not None for c in costs) else None
+        est_cost = sum(int(round(c * m)) for c, (_, m) in zip(costs, parts, strict=True) if c is not None) if all(c is not None for c in costs) else None
         fb_bonus = 0.0
         for f, _ in parts:
             fb = (feedback or {}).get(f["id"])

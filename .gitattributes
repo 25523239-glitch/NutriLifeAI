@@ -1,0 +1,3 @@
+# Pastikan skrip shell Linux selalu menggunakan LF agar aman di Docker & GitHub Actions Ubuntu
+*.sh text eol=lf
+Dockerfile text eol=lf

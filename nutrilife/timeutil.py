@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .config import DEFAULT_TIMEZONE
@@ -23,7 +23,7 @@ TZ = get_tz(DEFAULT_TIMEZONE)
 
 
 def now_utc() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def now_local(tz_name: str | None = None) -> datetime:
@@ -33,7 +33,7 @@ def now_local(tz_name: str | None = None) -> datetime:
 def to_local(dt_iso: str, tz_name: str | None = None) -> datetime:
     dt = datetime.fromisoformat(dt_iso)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt.astimezone(get_tz(tz_name))
 
 

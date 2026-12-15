@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .exceptions import DataError
@@ -12,7 +12,7 @@ LATEST_VERSION = 2
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _column_exists(conn: sqlite3.Connection, table: str, column: str) -> bool:

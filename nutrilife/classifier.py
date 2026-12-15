@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .config import IMG_SIZE, LOW_CONFIDENCE_WARN, MAX_UPLOAD_MB, MIN_CONFIDENCE, MODELS_DIR
 from .foods import food_for_ml_class
+from .logging_util import get_logger, log_event
+
+_LOGGER = get_logger("nutrilife.classifier")
 
 # Proteksi decompression bomb (maks 25 megapiksel)
 Image.MAX_IMAGE_PIXELS = 25_000_000
@@ -266,13 +270,13 @@ def load_model_metadata(model_dir: Path | None = None) -> dict:
     if labels_path.exists():
         try:
             meta["classes_count"] = len(json.loads(labels_path.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+        except Exception as exc:
+            log_event(_LOGGER, logging.WARNING, "Failed to parse labels.json", error=type(exc).__name__)
     if meta_path.exists():
         try:
             meta.update(json.loads(meta_path.read_text(encoding="utf-8")))
-        except Exception:
-            pass
+        except Exception as exc:
+            log_event(_LOGGER, logging.WARNING, "Failed to parse model_meta.json", error=type(exc).__name__)
     return meta
 
 

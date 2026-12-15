@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import matplotlib
@@ -76,8 +77,8 @@ def main() -> None:
                     im = ImageOps.fit(Image.open(p).convert("RGB"), (IMG, IMG))
                     pr = model.predict(np.asarray(im, dtype="float32")[None, ...], verbose=0)[0]
                     confs.append(float(np.max(pr)))
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logging.warning("Skipping unreadable OOD image %s: %s", p.name, exc)
             if confs:
                 ood_summary = {
                     "n_ood": len(confs),
@@ -99,7 +100,7 @@ def main() -> None:
         "classes": labels,
         "per_class": per_class,
         "ood_evaluation": ood_summary,
-        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+        "evaluated_at": datetime.now(UTC).isoformat(),
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 

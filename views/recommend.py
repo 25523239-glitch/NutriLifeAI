@@ -71,7 +71,7 @@ def _render_rec_cards(recs: list[dict], meal_for_log: str, prefix: str) -> None:
                 ("unavailable", "Tidak tersedia", ":material/inventory_2:"),
                 ("hide", "Sembunyikan", ":material/visibility_off:"),
             ]
-            for col, (fb_val, fb_lbl, fb_ico) in zip(fb_cols, fb_map):
+            for col, (fb_val, fb_lbl, fb_ico) in zip(fb_cols, fb_map, strict=True):
                 active_mark = " *" if fb_cur == fb_val else ""
                 if col.button(f"{fb_lbl}{active_mark}", key=f"{prefix}_fb_{fb_val}_{fid}", icon=fb_ico, width="stretch"):
                     db.set_food_feedback(u["id"], fid, fb_val)

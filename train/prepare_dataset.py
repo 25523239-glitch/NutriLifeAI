@@ -13,10 +13,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import random
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -79,7 +78,7 @@ def main() -> None:
         raise SystemExit(f"Folder sumber tidak ditemukan: {src}")
 
     known = set(load_foods(include_db=False)["ml_class"]) - {""}
-    rng = random.Random(args.seed)
+    rng = np.random.default_rng(args.seed)
     if dst.exists():
         shutil.rmtree(dst)
 
@@ -115,7 +114,9 @@ def main() -> None:
 
         if len(files) < MIN_PER_CLASS:
             print(f"[peringatan] kelas '{class_dir.name}' hanya {len(files)} gambar valid (disarankan >= {MIN_PER_CLASS})")
-        rng.shuffle(files)
+        if files:
+            order = rng.permutation(len(files))
+            files = [files[int(idx)] for idx in order]
         n_train = int(len(files) * args.train)
         n_val = int(len(files) * args.val)
         splits = {
@@ -138,7 +139,7 @@ def main() -> None:
         })
 
     manifest = {
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "source_name": args.source_name,
         "license": args.license,
         "seed": args.seed,

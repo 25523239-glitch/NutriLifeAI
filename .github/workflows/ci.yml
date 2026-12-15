@@ -13,20 +13,21 @@ jobs:
   quality-and-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt
-          pip install pytest pytest-cov ruff bandit
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pytest pytest-cov ruff bandit
       - name: Lint with Ruff
-        run: ruff check nutrilife views tests scripts train app.py
+        run: python -m ruff check nutrilife views tests scripts train app.py
       - name: Static security scan (Bandit)
-        run: bandit -r nutrilife views train app.py -ll -q
+        run: python -m bandit -r nutrilife views train app.py -ll -q
       - name: Run unit, integration, security & AppTest suite
-        run: pytest --cov=nutrilife --cov-report=term-missing -v
+        run: python -m pytest --cov=nutrilife --cov-report=term-missing -v
       - name: Verify Docker build
         run: docker build --build-arg WITH_ML=0 -t nutrilife-ci:test .

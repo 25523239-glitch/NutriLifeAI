@@ -18,7 +18,7 @@ import argparse
 import hashlib
 import json
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import tensorflow as tf
@@ -144,7 +144,7 @@ def main() -> None:
         "training_config": vars(args),
         "temperature": 1.0,
         "checksum_sha256": file_sha256(model_file),
-        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "trained_at": datetime.now(UTC).isoformat(),
     }
     (out / "model_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(f"Model disimpan di {out}. Lanjutkan evaluasi: python train/evaluate_model.py --data {data} --out {out}")

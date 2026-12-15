@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import base64
+import logging
 
 import streamlit as st
 
-from nutrilife import auth, db, design_system, reminders, ui
+from nutrilife import auth, db, design_system, logging_util, reminders, ui
 from nutrilife.config import APP_NAME, APP_TAGLINE, APP_VERSION, DISCLAIMER
 from nutrilife.exceptions import AuthError, ValidationError
+
+_LOGGER = logging_util.get_logger("nutrilife.app")
 
 st.set_page_config(
     page_title=APP_NAME,
@@ -207,8 +210,8 @@ with st.sidebar:
     if prof_sb.get("photo_b64"):
         try:
             st.image(base64.b64decode(prof_sb["photo_b64"]), width=64)
-        except Exception:
-            pass
+        except Exception as exc:
+            logging_util.log_event(_LOGGER, logging.WARNING, "Failed to render profile avatar", error=type(exc).__name__)
     st.markdown(f"**{cur_user['display_name']}**")
     role_badge = " (Admin)" if cur_user.get("role") == "admin" else ""
     st.caption(f"@{cur_user['username']}{role_badge}  |  v{APP_VERSION}")

@@ -1,5 +1,15 @@
 # CHANGELOG - NUTRILIFE AI
 
+## [2.0.1-ci] - 2026-12-16 (CI/CD Pipeline, Ruff, Bandit & Docker Hardening)
+
+### Perbaikan CI/CD & Kualitas Kode
+- **Ruff Lint (0 error, tanpa menonaktifkan aturan):** Memperbaiki seluruh 19 error Ruff (`S110` mengganti `except: pass` menjadi structured logging di `app.py`, `classifier.py`, `foods.py`, `ui.py`, `train/evaluate_model.py`; `E741` penamaan variabel jelas di `reports.py`, `ui.py`, `dashboard.py`, `grocery.py`, `tracker.py`; `B905` `zip(..., strict=True)` di `planner.py`, `ui.py`, `recommend.py`, `tracker.py`; `S311` mengganti `random.Random` dengan `np.random.default_rng` di `train/prepare_dataset.py`; serta `UP017` `datetime.UTC` selaras `requires-python = ">=3.11"`).
+- **Bandit Security Scan (0 Medium, 0 High, 0 `#nosec`):** Menghapus seluruh 6 temuan `B608` (dynamic SQL f-string) di `nutrilife/db.py` dengan memfaktorkan ulang ke query SQL statis 100% terparameterisasi (`_EXPORT_TABLE_QUERIES`, `add_health_measurement`, `upsert_daily`, `update_plan_item`, `update_grocery_item`, `update_reminder`).
+- **GitHub Actions Node.js 24:** Memperbarui `.github/workflows/ci.yml` dari `actions/checkout@v4` & `actions/setup-python@v5` ke `actions/checkout@v6` & `actions/setup-python@v7` untuk menghilangkan deprecation warning Node.js 20.
+- **Performa & Stabilitas CI:** Menambahkan caching per kategori waktu makan untuk `swap_meal_options` pada `views/planner.py` (memangkas 32 panggilan ke maksimal 4 panggilan per render) dan menyelaraskan timeout AppTest di `tests/test_audit_regressions.py`.
+- **Docker & Line Endings:** Mengeraskan `.dockerignore` (melindungi `.venv311`, `.env`, secrets, DB), menambahkan `.gitattributes` (`*.sh text eol=lf`), menormalkan `scripts/start.sh` ke LF, serta menambah `sed`/`chmod +x` defense-in-depth di `Dockerfile`.
+- **Verifikasi Python 3.11.9 (`.venv311`):** `ruff` PASS, `bandit` PASS, `pytest --cov=nutrilife` **69/69 passed (91% coverage)**.
+
 ## [2.0.0-rc2] - 2026-12-15 (Independent Final Audit Hardening)
 
 ### Perbaikan Audit Independen

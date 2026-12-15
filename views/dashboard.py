@@ -31,7 +31,7 @@ acts = db.get_activities(u["id"], day, day)
 daily = (db.get_daily(u["id"], day, day) or [{}])[0]
 
 eaten = {
-    k: sum(float(l.get(k) or 0.0) for l in logs)
+    k: sum(float(entry.get(k) or 0.0) for entry in logs)
     for k in ("calories", "protein", "carbs", "fat", "sodium_mg", "sugar", "sat_fat", "fiber")
 }
 energy_info = fitness.energy_accounting(prof, tg, acts)

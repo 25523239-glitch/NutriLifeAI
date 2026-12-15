@@ -42,3 +42,12 @@ python scripts/restore_db.py data_store/backups/nutrilife_daily_YYYYMMDD_HHMMSS.
 ## 3. Environment Separation
 
 Gunakan variabel `NUTRILIFE_ENV` (`development`, `testing`, `staging`, `production`) dan pisahkan file database serta secret manager antar lingkungan. Jangan pernah mengekspos secret pada CI logs maupun source code.
+
+## 4. Pipeline CI/CD (GitHub Actions)
+
+Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) berjalan otomatis pada setiap push/PR ke `main` dan `feat/*` di `ubuntu-latest` menggunakan **Node.js 24** (`actions/checkout@v6`, `actions/setup-python@v7`, Python `3.11`) dengan 4 gerbang kualitas tanpa `continue-on-error`:
+
+1. **Linting (Ruff):** `python -m ruff check nutrilife views tests scripts train app.py`
+2. **Static Security Scan (Bandit):** `python -m bandit -r nutrilife views train app.py -ll -q`
+3. **Automated Tests & Coverage (Pytest):** `python -m pytest --cov=nutrilife --cov-report=term-missing -v`
+4. **Container Build Verification:** `docker build --build-arg WITH_ML=0 -t nutrilife-ci:test .` (dilindungi `.dockerignore` dan `.gitattributes` LF untuk `*.sh`).

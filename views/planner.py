@@ -92,6 +92,16 @@ if rep:
 
 tab_day, tab_week, tab_month, tab_add = st.tabs(["Harian", "Mingguan", "Bulanan & Kepatuhan", "Tambah Manual"])
 
+_swap_pool_cache: dict[str, list[dict]] = {}
+
+
+def _get_swaps(meal: str, current_ref: str) -> list[dict]:
+    if meal not in _swap_pool_cache:
+        _swap_pool_cache[meal] = swap_meal_options(
+            meal, prof, tg, current_ref="", user_id=u["id"], strict_allergen=strict, limit=8
+        )
+    return [opt for opt in _swap_pool_cache[meal] if opt["ref"] != current_ref][:6]
+
 
 def render_item(item: dict, scope: str = "wk") -> None:
     is_meal = item["category"] in MEALS and bool(item.get("ref"))
@@ -142,7 +152,7 @@ def render_item(item: dict, scope: str = "wk") -> None:
                 st.toast("Porsi diperbarui & nutrisi dievaluasi ulang.", icon=":material/check:")
                 st.rerun()
 
-            swaps = swap_meal_options(item["category"], prof, tg, current_ref=item["ref"], user_id=u["id"], strict_allergen=strict, limit=6)
+            swaps = _get_swaps(item["category"], item["ref"])
             if swaps:
                 sw_idx = ac2.selectbox("Ganti dengan menu aman lain", range(len(swaps)), format_func=lambda i: f"{swaps[i]['title']} ({swaps[i]['nutrients']['calories']:.0f} kkal)", key=f"{kpref}_sw")
                 if ac2.button("Ganti Menu", key=f"{kpref}_apply_sw"):

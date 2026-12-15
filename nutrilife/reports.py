@@ -48,13 +48,13 @@ def build_report_data(user: dict, start: date, end: date) -> dict[str, Any]:
     span_days = max(1, (end - start).days + 1)
     # Agregasi nutrisi per hari HANYA pada hari yang memiliki catatan makan (bukan fillna(0)!)
     food_by_day: dict[str, dict[str, float]] = {}
-    for l in food_logs:
+    for entry in food_logs:
         d = food_by_day.setdefault(
-            l["log_date"],
+            entry["log_date"],
             {"calories": 0.0, "protein": 0.0, "carbs": 0.0, "fat": 0.0, "fiber": 0.0, "sodium_mg": 0.0, "sugar": 0.0},
         )
         for k in d:
-            d[k] += float(l.get(k) or 0.0)
+            d[k] += float(entry.get(k) or 0.0)
 
     daily_map = {r["log_date"]: r for r in daily_rows}
     act_by_day: dict[str, dict[str, float]] = {}

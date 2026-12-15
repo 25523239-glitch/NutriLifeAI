@@ -47,18 +47,18 @@ if not lists:
         st.rerun()
     st.stop()
 
-list_ids = [l["id"] for l in lists]
+list_ids = [gl["id"] for gl in lists]
 l_col1, l_col2 = st.columns([4, 1], vertical_alignment="bottom")
 active_id = l_col1.selectbox(
     "Pilih daftar belanja",
     list_ids,
-    format_func=lambda i: next(f"{l['title']} ({l['created_at'][:10]})" for l in lists if l["id"] == i),
+    format_func=lambda i: next(f"{gl['title']} ({gl['created_at'][:10]})" for gl in lists if gl["id"] == i),
 )
 if l_col2.button("Hapus Daftar", icon=":material/delete:", width="stretch"):
     db.delete_grocery_list(u["id"], active_id)
     st.rerun()
 
-active_meta = next(l for l in lists if l["id"] == active_id)
+active_meta = next(gl for gl in lists if gl["id"] == active_id)
 items = db.get_grocery_items(u["id"], active_id)
 
 # Filter kategori & toko
