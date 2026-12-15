@@ -1,0 +1,14 @@
+services:
+  nutrilife:
+    build:
+      context: .
+      args:
+        WITH_ML: "0"   # ganti "1" setelah model dilatih
+    ports:
+      - "8501:8501"
+    volumes:
+      - nutrilife_data:/data
+    restart: unless-stopped
+
+volumes:
+  nutrilife_data:

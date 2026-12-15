@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+
+# data pengguna & dataset mentah tidak boleh masuk repositori
+data_store/
+data_raw/
+dataset/
+*.db
+*.db-wal
+*.db-shm

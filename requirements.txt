@@ -1,0 +1,9 @@
+streamlit>=1.50,<2
+pandas>=2.2
+numpy>=1.26
+matplotlib>=3.8
+pillow>=10.3
+
+# Aktifkan pengenalan makanan otomatis setelah model dilatih dan folder models/ ikut di-commit.
+# Pakai Python 3.10-3.12 (TensorFlow belum mendukung versi lebih baru). Hapus tanda # di bawah:
+# tensorflow-cpu>=2.16,<2.21
